@@ -16,8 +16,7 @@ namespace HealthyPlatform.WebAPI.Controllers
             _authService = authService;
         }
 
-
-
+        #region Register
         [HttpPost("register")]
         public async Task<IActionResult> Register([FromBody] RegisterDto dto)
         {
@@ -25,7 +24,9 @@ namespace HealthyPlatform.WebAPI.Controllers
             if (!result.Succeeded) return BadRequest(result);
             return Ok(result);
         }
+        #endregion
 
+        #region Login
         [HttpPost("login")]
         public async Task<IActionResult> Login([FromBody] LoginDto dto)
         {
@@ -33,8 +34,34 @@ namespace HealthyPlatform.WebAPI.Controllers
             if (!result.Succeeded) return BadRequest(result);
             return Ok(result);
         }
+        #endregion
 
+        #region ForgotPassword
+        [HttpPost("forgot-password")]
+        public async Task<IActionResult> ForgotPassword([FromBody] ForgotPasswordDto dto)
+        {
+            var result = await _authService.ForgotPasswordAsync(dto);
+            return result.Succeeded ? Ok(result) : BadRequest(result);
+        }
+        #endregion
 
+        #region VerifyOtp
+        [HttpPost("verify-otp")]
+        public async Task<IActionResult> VerifyOtp([FromBody] VerifyOtpDto dto)
+        {
+            var result = await _authService.VerifyOtpAsync(dto);
+            return result.Succeeded ? Ok(result) : BadRequest(result);
+        }
+        #endregion
+
+        #region ResetPassword
+        [HttpPost("reset-password")]
+        public async Task<IActionResult> ResetPassword([FromBody] ResetPasswordDto dto)
+        {
+            var result = await _authService.ResetPasswordAsync(dto);
+            return result.Succeeded ? Ok(result) : BadRequest(result);
+        }
+        #endregion
 
     }
 }

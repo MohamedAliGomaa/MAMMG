@@ -17,9 +17,12 @@ namespace HealthyPlatform.Domain.Entities
         public ActivityLevel ActivityLevel { get; set; }
         public Goal Goal { get; set; }
 
-        public decimal TargetWeighKg { get; set; }
-        public int DailyWaterGoalMl { get; set; }
-        public int DailyCalorieGoal { get; set; }
+        public string? ImageUrl { get; set; }
+
+        public decimal CurrentWeightKg { get; set; }  // الوزن الحالي بالكيلوجرام
+        public decimal TargetWeighKg { get; set; }    // الوزن المستهدف الى المستخدم عاوز يوصله 
+        public int DailyWaterGoalMl { get; set; }    //هدف شرب المياه اليومي بوحدة الملليلتر (ml).
+        public int DailyCalorieGoal { get; set; }    //هدف السعرات الحرارية اليومية للمستخدم.
 
         // Calculated Helper Property 
         public int Age

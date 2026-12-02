@@ -11,5 +11,8 @@ namespace HealthyPlatform.Infrastructure.Identity
     {
         public string FulllName { get; set; }  = string.Empty;
         public DateTime CreatedAt { get; set; } = DateTime.UtcNow; 
+
+        public string? ResetOtp { get; set; }   
+        public DateTime? ResetOtpExpiry { get; set; }   
     }
 }

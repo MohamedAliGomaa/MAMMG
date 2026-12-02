@@ -1,7 +1,19 @@
 ﻿using HealthyPlatform.Application.Interfaces;
+using HealthyPlatform.Application.Interfaces.IBlobStorageService;
+using HealthyPlatform.Application.Interfaces.ICardioService;
+using HealthyPlatform.Application.Interfaces.ISleep;
+using HealthyPlatform.Application.Interfaces.IWater;
+using HealthyPlatform.Application.Interfaces.NotificationService;
+using HealthyPlatform.Infrastructure.BackgroundJobs;
 using HealthyPlatform.Infrastructure.Identity;
 using HealthyPlatform.Infrastructure.Persistence;
 using HealthyPlatform.Infrastructure.Services;
+using HealthyPlatform.Infrastructure.Services.BlobStorageService;
+using HealthyPlatform.Infrastructure.Services.CardioService;
+using HealthyPlatform.Infrastructure.Services.NotificationService;
+using HealthyPlatform.Infrastructure.Services.Sleep;
+using HealthyPlatform.Infrastructure.Services.Water;
+using HealthyPlatform.Infrastructure.Settings;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
@@ -59,12 +71,55 @@ namespace HealthyPlatform.Infrastructure
                     ValidAudience = configuration["JwtSettings:Audience"],
                     IssuerSigningKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(configuration["JwtSettings:Key"]!))
                 };
+
+
+                // علشان SignalR يقدر يبعت التوكن في الـ query string
+                options.Events = new JwtBearerEvents
+                {
+                    OnMessageReceived = context =>
+                    {
+                        var accessToken = context.Request.Query["access_token"];
+                        var path = context.HttpContext.Request.Path;
+
+                        if (!string.IsNullOrEmpty(accessToken) &&
+                            path.StartsWithSegments("/hubs/notifications"))
+                        {
+                            context.Token = accessToken;
+                        }
+
+                        return Task.CompletedTask;
+                    }
+                };
             });
+
+
+            // Blob Storage Configuration
+            services.Configure<BlobStorageSettings>(
+                configuration.GetSection("AzureBlobStorage"));
+
+
 
             // Register Application Services
             services.AddScoped<IAuthService, AuthService>();
-
+            services.AddScoped<IProfileService, ProfileService>();
+            services.AddScoped<IEmailService, EmailService>();
+            services.AddScoped<IFoodSearchService, FoodSearchService>();
+            services.AddScoped<IWeightService, WeightService>();
+            services.AddScoped<INutritionService, NutritionService>();
+            services.AddScoped<IWaterService,  WaterService>();
+            services.AddScoped<ISleepService, SleepService>();
+            services.AddScoped<IBlobStorageService, BlobStorageService>();
+            services.AddScoped<ICardioService, CardioService>();
+            services.AddScoped<INotificationService, NotificationService>();
+            //
+            services.AddHostedService<WaterReminderWorker>();
+            //
+            //
             return services;
+
+
+
+
 
         }
     }

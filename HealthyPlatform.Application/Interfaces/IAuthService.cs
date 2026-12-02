@@ -11,7 +11,11 @@ namespace HealthyPlatform.Application.Interfaces
     public interface IAuthService
       {
         Task<ApiResponse<AuthResponseDto>> RegisterAsync(RegisterDto dto);
-        Task<ApiResponse<AuthResponseDto>> LoginAsync(LoginDto dto);    
+        Task<ApiResponse<AuthResponseDto>> LoginAsync(LoginDto dto);
 
-      }
+        Task<ApiResponse<string>> ForgotPasswordAsync(ForgotPasswordDto dto);
+        Task<ApiResponse<string>> VerifyOtpAsync(VerifyOtpDto dto);
+        Task<ApiResponse<string>> ResetPasswordAsync(ResetPasswordDto dto);
+
+    }
 }

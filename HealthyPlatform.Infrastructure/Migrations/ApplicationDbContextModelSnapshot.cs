@@ -22,6 +22,422 @@ namespace HealthyPlatform.Infrastructure.Migrations
 
             SqlServerModelBuilderExtensions.UseIdentityColumns(modelBuilder);
 
+            modelBuilder.Entity("HealthyPlatform.Domain.Entities.CardioLog.CardioLog", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<DateTime>("Date")
+                        .HasColumnType("date");
+
+                    b.Property<int>("DurationMinutes")
+                        .HasColumnType("int");
+
+                    b.Property<string>("UserId")
+                        .IsRequired()
+                        .HasMaxLength(450)
+                        .HasColumnType("nvarchar(450)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("UserId", "Date")
+                        .IsUnique();
+
+                    b.ToTable("CardioLogs");
+                });
+
+            modelBuilder.Entity("HealthyPlatform.Domain.Entities.FoodItem", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<double>("CaloriesPer100g")
+                        .HasColumnType("float");
+
+                    b.Property<double>("CarbsPer100g")
+                        .HasColumnType("float");
+
+                    b.Property<string>("Category")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<double>("FatPer100g")
+                        .HasColumnType("float");
+
+                    b.Property<int>("MaxGrams")
+                        .HasColumnType("int");
+
+                    b.Property<int>("MinGrams")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<double>("ProteinPer100g")
+                        .HasColumnType("float");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("FoodItems");
+
+                    b.HasData(
+                        new
+                        {
+                            Id = 1,
+                            CaloriesPer100g = 130.0,
+                            CarbsPer100g = 28.0,
+                            Category = "Lunch",
+                            FatPer100g = 0.29999999999999999,
+                            MaxGrams = 350,
+                            MinGrams = 100,
+                            Name = "Rice",
+                            ProteinPer100g = 2.7000000000000002
+                        },
+                        new
+                        {
+                            Id = 2,
+                            CaloriesPer100g = 165.0,
+                            CarbsPer100g = 0.0,
+                            Category = "Lunch",
+                            FatPer100g = 3.6000000000000001,
+                            MaxGrams = 300,
+                            MinGrams = 100,
+                            Name = "Chicken",
+                            ProteinPer100g = 31.0
+                        },
+                        new
+                        {
+                            Id = 3,
+                            CaloriesPer100g = 155.0,
+                            CarbsPer100g = 1.1000000000000001,
+                            Category = "Breakfast",
+                            FatPer100g = 11.0,
+                            MaxGrams = 250,
+                            MinGrams = 50,
+                            Name = "Eggs",
+                            ProteinPer100g = 13.0
+                        },
+                        new
+                        {
+                            Id = 4,
+                            CaloriesPer100g = 265.0,
+                            CarbsPer100g = 49.0,
+                            Category = "Breakfast",
+                            FatPer100g = 3.2000000000000002,
+                            MaxGrams = 150,
+                            MinGrams = 30,
+                            Name = "Bread",
+                            ProteinPer100g = 9.0
+                        },
+                        new
+                        {
+                            Id = 5,
+                            CaloriesPer100g = 110.0,
+                            CarbsPer100g = 19.699999999999999,
+                            Category = "Breakfast",
+                            FatPer100g = 0.40000000000000002,
+                            MaxGrams = 400,
+                            MinGrams = 100,
+                            Name = "Beans",
+                            ProteinPer100g = 7.5999999999999996
+                        },
+                        new
+                        {
+                            Id = 6,
+                            CaloriesPer100g = 264.0,
+                            CarbsPer100g = 4.0,
+                            Category = "Breakfast",
+                            FatPer100g = 21.0,
+                            MaxGrams = 100,
+                            MinGrams = 20,
+                            Name = "Cheese",
+                            ProteinPer100g = 14.0
+                        },
+                        new
+                        {
+                            Id = 7,
+                            CaloriesPer100g = 61.0,
+                            CarbsPer100g = 4.7000000000000002,
+                            Category = "Breakfast",
+                            FatPer100g = 3.2999999999999998,
+                            MaxGrams = 400,
+                            MinGrams = 100,
+                            Name = "Yogurt",
+                            ProteinPer100g = 3.5
+                        },
+                        new
+                        {
+                            Id = 8,
+                            CaloriesPer100g = 389.0,
+                            CarbsPer100g = 66.0,
+                            Category = "Breakfast",
+                            FatPer100g = 6.9000000000000004,
+                            MaxGrams = 100,
+                            MinGrams = 30,
+                            Name = "Oats",
+                            ProteinPer100g = 16.899999999999999
+                        },
+                        new
+                        {
+                            Id = 9,
+                            CaloriesPer100g = 130.0,
+                            CarbsPer100g = 0.0,
+                            Category = "Dinner",
+                            FatPer100g = 4.5,
+                            MaxGrams = 300,
+                            MinGrams = 100,
+                            Name = "Fish",
+                            ProteinPer100g = 22.0
+                        },
+                        new
+                        {
+                            Id = 10,
+                            CaloriesPer100g = 87.0,
+                            CarbsPer100g = 20.0,
+                            Category = "Lunch",
+                            FatPer100g = 0.10000000000000001,
+                            MaxGrams = 400,
+                            MinGrams = 100,
+                            Name = "Potato",
+                            ProteinPer100g = 1.8999999999999999
+                        },
+                        new
+                        {
+                            Id = 11,
+                            CaloriesPer100g = 25.0,
+                            CarbsPer100g = 5.0,
+                            Category = "Dinner",
+                            FatPer100g = 0.20000000000000001,
+                            MaxGrams = 400,
+                            MinGrams = 100,
+                            Name = "Vegetables",
+                            ProteinPer100g = 1.5
+                        },
+                        new
+                        {
+                            Id = 12,
+                            CaloriesPer100g = 89.0,
+                            CarbsPer100g = 22.800000000000001,
+                            Category = "Snack",
+                            FatPer100g = 0.29999999999999999,
+                            MaxGrams = 250,
+                            MinGrams = 50,
+                            Name = "Bananas",
+                            ProteinPer100g = 1.1000000000000001
+                        },
+                        new
+                        {
+                            Id = 13,
+                            CaloriesPer100g = 52.0,
+                            CarbsPer100g = 14.0,
+                            Category = "Snack",
+                            FatPer100g = 0.20000000000000001,
+                            MaxGrams = 300,
+                            MinGrams = 80,
+                            Name = "Apple",
+                            ProteinPer100g = 0.29999999999999999
+                        });
+                });
+
+            modelBuilder.Entity("HealthyPlatform.Domain.Entities.MealLog", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<double>("Calories")
+                        .HasColumnType("float");
+
+                    b.Property<double>("Carbs")
+                        .HasColumnType("float");
+
+                    b.Property<DateTime>("Date")
+                        .HasColumnType("date");
+
+                    b.Property<double>("Fat")
+                        .HasColumnType("float");
+
+                    b.Property<int>("FoodItemId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("MealType")
+                        .HasColumnType("int");
+
+                    b.Property<double>("Protein")
+                        .HasColumnType("float");
+
+                    b.Property<double>("QuantityInGrams")
+                        .HasColumnType("float");
+
+                    b.Property<string>("UserId")
+                        .IsRequired()
+                        .HasMaxLength(450)
+                        .HasColumnType("nvarchar(450)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("FoodItemId");
+
+                    b.HasIndex("UserId", "Date", "MealType", "FoodItemId")
+                        .IsUnique();
+
+                    b.ToTable("MealLogs");
+                });
+
+            modelBuilder.Entity("HealthyPlatform.Domain.Entities.MealPlan", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("bit");
+
+                    b.Property<int>("TotalCalories")
+                        .HasColumnType("int");
+
+                    b.Property<string>("UserId")
+                        .IsRequired()
+                        .HasMaxLength(450)
+                        .HasColumnType("nvarchar(450)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("UserId", "IsActive");
+
+                    b.ToTable("MealPlans");
+                });
+
+            modelBuilder.Entity("HealthyPlatform.Domain.Entities.MealPlanItem", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<int>("FoodItemId")
+                        .HasColumnType("int");
+
+                    b.Property<bool>("IsEaten")
+                        .HasColumnType("bit");
+
+                    b.Property<int>("MealPlanId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("MealType")
+                        .HasColumnType("int");
+
+                    b.Property<double>("QuantityInGrams")
+                        .HasColumnType("float");
+
+                    b.Property<bool>("RemindMe")
+                        .HasColumnType("bit");
+
+                    b.Property<string>("ScheduledTime")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("FoodItemId");
+
+                    b.HasIndex("MealPlanId");
+
+                    b.ToTable("MealPlanItems");
+                });
+
+            modelBuilder.Entity("HealthyPlatform.Domain.Entities.Notification.Notification", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<bool>("IsRead")
+                        .HasColumnType("bit");
+
+                    b.Property<string>("Link")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("Message")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("Title")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("Type")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("UserId")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(450)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("UserId", "IsRead");
+
+                    b.ToTable("Notifications");
+                });
+
+            modelBuilder.Entity("HealthyPlatform.Domain.Entities.Sleep.SleepLog", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<TimeSpan>("Bedtime")
+                        .HasColumnType("time");
+
+                    b.Property<int>("DurationMinutes")
+                        .HasColumnType("int");
+
+                    b.Property<int>("Quality")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("SleepDate")
+                        .HasColumnType("date");
+
+                    b.Property<string>("UserId")
+                        .IsRequired()
+                        .HasMaxLength(450)
+                        .HasColumnType("nvarchar(450)");
+
+                    b.Property<TimeSpan>("WakeTime")
+                        .HasColumnType("time");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("UserId", "SleepDate")
+                        .IsUnique();
+
+                    b.ToTable("SleepLogs");
+                });
+
             modelBuilder.Entity("HealthyPlatform.Domain.Entities.UserProfile", b =>
                 {
                     b.Property<Guid>("Id")
@@ -36,6 +452,10 @@ namespace HealthyPlatform.Infrastructure.Migrations
 
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("datetime2");
+
+                    b.Property<decimal>("CurrentWeightKg")
+                        .HasPrecision(5, 2)
+                        .HasColumnType("decimal(5,2)");
 
                     b.Property<int>("DailyCalorieGoal")
                         .HasColumnType("int");
@@ -52,6 +472,9 @@ namespace HealthyPlatform.Infrastructure.Migrations
                     b.Property<decimal>("HeighCm")
                         .HasPrecision(5, 2)
                         .HasColumnType("decimal(5,2)");
+
+                    b.Property<string>("ImageUrl")
+                        .HasColumnType("nvarchar(max)");
 
                     b.Property<decimal>("TargetWeighKg")
                         .HasPrecision(5, 2)
@@ -70,6 +493,56 @@ namespace HealthyPlatform.Infrastructure.Migrations
                         .IsUnique();
 
                     b.ToTable("UserProfiles");
+                });
+
+            modelBuilder.Entity("HealthyPlatform.Domain.Entities.Water.WaterLog", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<int>("AmountMl")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("LoggedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("UserId")
+                        .IsRequired()
+                        .HasMaxLength(450)
+                        .HasColumnType("nvarchar(450)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("UserId", "LoggedAt");
+
+                    b.ToTable("WaterLogs");
+                });
+
+            modelBuilder.Entity("HealthyPlatform.Domain.Entities.WeightLog", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<DateTime>("LoggedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("UserId")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<decimal>("WeightKg")
+                        .HasPrecision(5, 2)
+                        .HasColumnType("decimal(5,2)");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("WeightLogs");
                 });
 
             modelBuilder.Entity("HealthyPlatform.Infrastructure.Identity.ApplicationUser", b =>
@@ -120,6 +593,12 @@ namespace HealthyPlatform.Infrastructure.Migrations
 
                     b.Property<bool>("PhoneNumberConfirmed")
                         .HasColumnType("bit");
+
+                    b.Property<string>("ResetOtp")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<DateTime?>("ResetOtpExpiry")
+                        .HasColumnType("datetime2");
 
                     b.Property<string>("SecurityStamp")
                         .HasColumnType("nvarchar(max)");
@@ -277,6 +756,36 @@ namespace HealthyPlatform.Infrastructure.Migrations
                     b.ToTable("AspNetUserTokens", (string)null);
                 });
 
+            modelBuilder.Entity("HealthyPlatform.Domain.Entities.MealLog", b =>
+                {
+                    b.HasOne("HealthyPlatform.Domain.Entities.FoodItem", "FoodItem")
+                        .WithMany()
+                        .HasForeignKey("FoodItemId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("FoodItem");
+                });
+
+            modelBuilder.Entity("HealthyPlatform.Domain.Entities.MealPlanItem", b =>
+                {
+                    b.HasOne("HealthyPlatform.Domain.Entities.FoodItem", "FoodItem")
+                        .WithMany()
+                        .HasForeignKey("FoodItemId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("HealthyPlatform.Domain.Entities.MealPlan", "MealPlan")
+                        .WithMany("Items")
+                        .HasForeignKey("MealPlanId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("FoodItem");
+
+                    b.Navigation("MealPlan");
+                });
+
             modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityRoleClaim<string>", b =>
                 {
                     b.HasOne("Microsoft.AspNetCore.Identity.IdentityRole", null)
@@ -326,6 +835,11 @@ namespace HealthyPlatform.Infrastructure.Migrations
                         .HasForeignKey("UserId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
+                });
+
+            modelBuilder.Entity("HealthyPlatform.Domain.Entities.MealPlan", b =>
+                {
+                    b.Navigation("Items");
                 });
 #pragma warning restore 612, 618
         }

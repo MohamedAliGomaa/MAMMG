@@ -1,10 +1,15 @@
 ﻿using HealthyPlatform.Domain.Entities;
+using HealthyPlatform.Domain.Entities.CardioLog;
+using HealthyPlatform.Domain.Entities.Notification;
+using HealthyPlatform.Domain.Entities.Sleep;
+using HealthyPlatform.Domain.Entities.Water;
 using HealthyPlatform.Infrastructure.Identity;
 using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Reflection.Emit;
 using System.Text;
 using System.Threading.Tasks;
 
@@ -18,7 +23,17 @@ namespace HealthyPlatform.Infrastructure.Persistence
         }
 
         public DbSet<UserProfile> UserProfiles => Set<UserProfile>();
+        public DbSet<WeightLog> WeightLogs => Set<WeightLog>();
+        public DbSet<FoodItem> FoodItems => Set<FoodItem>();
+        public DbSet<MealPlan> MealPlans => Set<MealPlan>();    
+        public DbSet<MealPlanItem> MealPlanItems => Set<MealPlanItem>();
+        public DbSet<WaterLog> WaterLogs => Set<WaterLog>();    
+        public DbSet<SleepLog> SleepLogs => Set<SleepLog>();
+        public DbSet<CardioLog> CardioLogs => Set<CardioLog>();
+        public DbSet<Notification> Notifications { get; set; }
 
+        // جدول سجل الأكل اليومي (الأصناف اللي المستخدم علّم عليها "تم الأكل")
+        public DbSet<MealLog> MealLogs { get; set; }
         protected override void OnModelCreating(ModelBuilder builder)
         {
             base.OnModelCreating(builder);
@@ -28,11 +43,136 @@ namespace HealthyPlatform.Infrastructure.Persistence
             {
                 entity.HasKey(e => e.Id);
                 entity.Property(e => e.HeighCm).HasPrecision(5, 2);
-                entity.Property(e => e.TargetWeighKg).HasPrecision(5, 2);   
+                entity.Property(e => e.TargetWeighKg).HasPrecision(5, 2);
+                entity.Property(e => e.CurrentWeightKg).HasPrecision(5,2);
                 entity.HasIndex(e => e.UserId).IsUnique(); // 1-to-1 relationship with User
 
             });
 
+            builder.Entity<SleepLog>(e =>
+            {
+                // طول محدد لـ UserId عشان نقدر نعمله Index
+                e.Property(s => s.UserId).HasMaxLength(450).IsRequired();
+
+                // التاريخ بيتخزن كتاريخ بس من غير ساعة
+                e.Property(s => s.SleepDate).HasColumnType("date");
+
+                // قاعدة: سجل واحد لكل مستخدم في كل يوم
+                // لو حد حاول يسجل يوم موجود الداتابيز نفسها هترفض
+                e.HasIndex(s => new { s.UserId, s.SleepDate }).IsUnique();
+            });
+
+
+            builder.Entity<FoodItem>().HasData(
+                new FoodItem { Id = 1, Name = "Rice", Category = "Lunch", CaloriesPer100g = 130, ProteinPer100g = 2.7, CarbsPer100g = 28, FatPer100g = 0.3, MinGrams = 100, MaxGrams = 350 },
+                new FoodItem { Id = 2, Name = "Chicken", Category = "Lunch", CaloriesPer100g = 165, ProteinPer100g = 31, CarbsPer100g = 0, FatPer100g = 3.6, MinGrams = 100, MaxGrams = 300 },
+                new FoodItem { Id = 3, Name = "Eggs", Category = "Breakfast", CaloriesPer100g = 155, ProteinPer100g = 13, CarbsPer100g = 1.1, FatPer100g = 11, MinGrams = 50, MaxGrams = 250 },
+                new FoodItem { Id = 4, Name = "Bread", Category = "Breakfast", CaloriesPer100g = 265, ProteinPer100g = 9, CarbsPer100g = 49, FatPer100g = 3.2, MinGrams = 30, MaxGrams = 150 },
+                new FoodItem { Id = 5, Name = "Beans", Category = "Breakfast", CaloriesPer100g = 110, ProteinPer100g = 7.6, CarbsPer100g = 19.7, FatPer100g = 0.4, MinGrams = 100, MaxGrams = 400 },
+                new FoodItem { Id = 6, Name = "Cheese", Category = "Breakfast", CaloriesPer100g = 264, ProteinPer100g = 14, CarbsPer100g = 4, FatPer100g = 21, MinGrams = 20, MaxGrams = 100 },
+                new FoodItem { Id = 7, Name = "Yogurt", Category = "Breakfast", CaloriesPer100g = 61, ProteinPer100g = 3.5, CarbsPer100g = 4.7, FatPer100g = 3.3, MinGrams = 100, MaxGrams = 400 },
+                new FoodItem { Id = 8, Name = "Oats", Category = "Breakfast", CaloriesPer100g = 389, ProteinPer100g = 16.9, CarbsPer100g = 66, FatPer100g = 6.9, MinGrams = 30, MaxGrams = 100 },
+                new FoodItem { Id = 9, Name = "Fish", Category = "Dinner", CaloriesPer100g = 130, ProteinPer100g = 22, CarbsPer100g = 0, FatPer100g = 4.5, MinGrams = 100, MaxGrams = 300 },
+                new FoodItem { Id = 10, Name = "Potato", Category = "Lunch", CaloriesPer100g = 87, ProteinPer100g = 1.9, CarbsPer100g = 20, FatPer100g = 0.1, MinGrams = 100, MaxGrams = 400 },
+                new FoodItem { Id = 11, Name = "Vegetables", Category = "Dinner", CaloriesPer100g = 25, ProteinPer100g = 1.5, CarbsPer100g = 5, FatPer100g = 0.2, MinGrams = 100, MaxGrams = 400 },
+                new FoodItem { Id = 12, Name = "Bananas", Category = "Snack", CaloriesPer100g = 89, ProteinPer100g = 1.1, CarbsPer100g = 22.8, FatPer100g = 0.3, MinGrams = 50, MaxGrams = 250 },
+                new FoodItem { Id = 13, Name = "Apple", Category = "Snack", CaloriesPer100g = 52, ProteinPer100g = 0.3, CarbsPer100g = 14, FatPer100g = 0.2, MinGrams = 80, MaxGrams = 300 }
+            );
+
+
+            builder.Entity<WeightLog>()
+           .Property(w => w.WeightKg)
+           .HasPrecision(5, 2);
+
+
+            // الاسم مطلوب وبحد أقصى 100 حرف
+            builder.Entity<FoodItem>(e =>
+            {
+                e.Property(f => f.Name).HasMaxLength(100).IsRequired();
+            });
+
+            builder.Entity<MealPlan>(e =>
+            {
+
+                e.Property(p => p.UserId).HasMaxLength(450).IsRequired();
+
+                // Index بيسرع البحث عن الخطة النشطة لمستخدم معين
+                e.HasIndex(p => new { p.UserId, p.IsActive });
+
+                // لو اتمسحت الخطة بتتمسح أصنافها معاها
+                e.HasMany(p => p.Items)
+                .WithOne(i => i.MealPlan)
+                .HasForeignKey(i => i.MealPlanId)
+                .OnDelete(DeleteBehavior.Cascade);
+
+            });
+
+            builder.Entity<MealPlanItem>(e =>
+            {
+                // مينفعش تمسح أكلة لسه مستخدمة في خطة
+                e.HasOne(i => i.FoodItem)
+                 .WithMany()
+                 .HasForeignKey(i => i.FoodItemId)
+                 .OnDelete(DeleteBehavior.Restrict);
+            });
+
+
+            builder.Entity<WaterLog>(e =>
+            {
+                // طول محدد لـ UserId عشان نقدر نعمله Index
+                e.Property(w => w.UserId).HasMaxLength(450).IsRequired();
+
+                // Index بيسرع البحث عن مياه مستخدم في يوم أو أسبوع
+                e.HasIndex(w => new { w.UserId, w.LoggedAt });
+
+            });
+
+
+            builder.Entity<CardioLog>(e =>
+            {
+                // طول محدد لـ UserId عشان نقدر نعمله Index
+                e.Property(c => c.UserId).HasMaxLength(450).IsRequired();
+
+                // التاريخ بيتخزن كتاريخ بس من غير ساعة
+                e.Property(c => c.Date).HasColumnType("date");
+
+                // قاعدة: جلسة واحدة لكل مستخدم في كل يوم
+                // المستخدم ممكن يبقى عنده جلسات كتير (جلسة كل يوم)، بس مفيش جلستين لنفس اليوم
+                e.HasIndex(c => new { c.UserId, c.Date }).IsUnique();
+
+            });
+
+
+            builder.Entity<Notification>()
+                .HasIndex(n => new { n.UserId, n.IsRead });
+
+
+            builder.Entity<MealLog>(e =>
+            {
+                // طول محدد لـ UserId عشان نقدر نعمله Index
+                e.Property(m => m.UserId).HasMaxLength(450).IsRequired();
+
+                // التاريخ بيتخزن كتاريخ بس من غير ساعة
+                e.Property(m => m.Date).HasColumnType("date");
+
+                // قاعدة: الصنف ده في الوجبة دي ميتسجلش مرتين في نفس اليوم لنفس المستخدم
+                // ده اللي بيخلي دوسة "تم الأكل" مرتين مبتعملش سجلين
+                // وبيسرّع كمان جلب سجلات مستخدم في يوم أو أسبوع
+                e.HasIndex(m => new { m.UserId, m.Date, m.MealType, m.FoodItemId }).IsUnique();
+
+                // مينفعش تمسح أكلة لسه ليها سجلات أكل (حماية، زي MealPlanItem)
+                e.HasOne(m => m.FoodItem)
+                 .WithMany()
+                 .HasForeignKey(m => m.FoodItemId)
+                 .OnDelete(DeleteBehavior.Restrict);
+            });
+
         }
+
+
+       
+
+
+
     }
 }

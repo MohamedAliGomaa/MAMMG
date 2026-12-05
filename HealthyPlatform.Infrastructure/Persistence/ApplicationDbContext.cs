@@ -31,6 +31,7 @@ namespace HealthyPlatform.Infrastructure.Persistence
         public DbSet<SleepLog> SleepLogs => Set<SleepLog>();
         public DbSet<CardioLog> CardioLogs => Set<CardioLog>();
         public DbSet<Notification> Notifications { get; set; }
+        public DbSet<PendingRegistration> PendingRegistrations => Set<PendingRegistration>();
 
         // جدول سجل الأكل اليومي (الأصناف اللي المستخدم علّم عليها "تم الأكل")
         public DbSet<MealLog> MealLogs { get; set; }

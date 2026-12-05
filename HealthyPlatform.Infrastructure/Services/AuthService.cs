@@ -40,62 +40,199 @@ namespace HealthyPlatform.Infrastructure.Services
         }
 
         #region RegisterAsync
-        public async Task<ApiResponse<AuthResponseDto>> RegisterAsync(RegisterDto dto)
+        public async Task<ApiResponse<string>> RegisterAsync(RegisterDto dto)
         {
-            var existingUser = await _userManager.FindByEmailAsync(dto.Email);
+            var email = dto.Email.Trim().ToLower();
+
+            var existingUser = await _userManager.FindByEmailAsync(email);
+
             if (existingUser != null)
             {
-                return ApiResponse<AuthResponseDto>.Failure("البريد الإلكتروني مُسجّل بالفعل");
+                return ApiResponse<string>.Failure(
+                    "البريد الإلكتروني مُسجّل بالفعل"
+                );
             }
 
+            // التأكد من عدم وجود تسجيل مؤقت سابق بنفس الإيميل
+            var pendingRegistration = await _context.PendingRegistrations
+                .FirstOrDefaultAsync(p => p.Email == email);
 
-            var user = new ApplicationUser
+            // هل ده تسجيل جديد؟
+            var isNewRegistration = pendingRegistration == null;
+
+            // إنشاء مستخدم مؤقت لحساب Hash كلمة المرور
+            var tempUser = new ApplicationUser
             {
-                FulllName = $"{dto.FirstName.Trim()} {dto.LastName.Trim()}",
-                Email = dto.Email,
-                UserName = dto.Email,
-                PhoneNumber = dto.PhoneNumber
+                UserName = email,
+                Email = email
             };
 
-            var result = await _userManager.CreateAsync(user , dto.Password);
-            if (!result.Succeeded)
+            var passwordHash = _userManager.PasswordHasher
+                .HashPassword(tempUser, dto.Password);
+
+            // إنشاء كود تحقق من 6 أرقام
+            var otp = Random.Shared.Next(100000, 1000000).ToString();
+
+            if (isNewRegistration)
             {
-                var error = result.Errors.Select(e => e.Description).ToList();
-                return ApiResponse<AuthResponseDto>.Failure(error, "فشل انشاء الحساب.");
+                pendingRegistration = new PendingRegistration();
+                await _context.PendingRegistrations.AddAsync(pendingRegistration);
             }
 
+            pendingRegistration!.FirstName = dto.FirstName.Trim();
+            pendingRegistration.LastName = dto.LastName.Trim();
+            pendingRegistration.Email = email;
+            pendingRegistration.PhoneNumber = dto.PhoneNumber;
+            pendingRegistration.PasswordHash = passwordHash;
+            pendingRegistration.DateOfBirth = dto.DateOfBirth;
+            pendingRegistration.Otp = otp;
+            pendingRegistration.OtpExpiry = DateTime.UtcNow.AddMinutes(10);
+            pendingRegistration.CreatedAt = DateTime.UtcNow;
 
-            //  حفظ تاريخ الميلاد أوليًا في جدول UserProfiles
+            await _context.SaveChangesAsync();
+
+            try
+            {
+                // إرسال كود التحقق إلى البريد الإلكتروني
+                var htmlBody = $@"
+            <h3>مرحباً بك في Healthy Life</h3>
+            <p>كود تأكيد البريد الإلكتروني الخاص بك:</p>
+            <h2 style='color:green;'>{otp}</h2>
+            <p>الكود صالح لمدة 10 دقائق.</p>";
+
+                await _emailService.SendEmailAsync(
+                    email,
+                    "تأكيد البريد الإلكتروني - Healthy Life",
+                    htmlBody
+                );
+
+                return ApiResponse<string>.Success(
+                    "تم إرسال كود التحقق إلى بريدك الإلكتروني"
+                );
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine($"Email sending failed: {ex.Message}");
+
+                if (isNewRegistration)
+                {
+                    // حذف طلب التسجيل الجديد إذا فشل الإرسال
+                    _context.PendingRegistrations.Remove(pendingRegistration);
+                }
+                else
+                {
+                    // الاحتفاظ بالبيانات السابقة وإبطال الكود الجديد
+                    pendingRegistration.Otp = string.Empty;
+                    pendingRegistration.OtpExpiry = DateTime.UtcNow;
+                }
+
+                await _context.SaveChangesAsync();
+
+                return ApiResponse<string>.Failure(
+                    "تعذر إرسال كود التحقق. راجع البريد الإلكتروني وحاول مرة أخرى."
+                );
+            }
+        }
+        #endregion
+
+        #region VerifyRegistrationOtpAsync
+        public async Task<ApiResponse<AuthResponseDto>> VerifyRegistrationOtpAsync(
+            VerifyRegistrationOtpDto dto)
+        {
+            var email = dto.Email.Trim().ToLower();
+
+            var pending = await _context.PendingRegistrations
+                .FirstOrDefaultAsync(p => p.Email == email);
+
+            if (pending == null)
+            {
+                return ApiResponse<AuthResponseDto>.Failure(
+                    "لا يوجد طلب تسجيل بهذا البريد الإلكتروني"
+                );
+            }
+
+            if (pending.Otp != dto.Otp || pending.OtpExpiry < DateTime.UtcNow)
+            {
+                return ApiResponse<AuthResponseDto>.Failure(
+                    "رمز التحقق غير صحيح أو انتهت صلاحيته"
+                );
+            }
+
+            // التأكد أن الإيميل لم يتم تسجيله بالفعل
+            var existingUser = await _userManager.FindByEmailAsync(email);
+
+            if (existingUser != null)
+            {
+                _context.PendingRegistrations.Remove(pending);
+                await _context.SaveChangesAsync();
+
+                return ApiResponse<AuthResponseDto>.Failure(
+                    "البريد الإلكتروني مُسجّل بالفعل"
+                );
+            }
+
+            // إنشاء الحساب بعد نجاح التحقق
+            var user = new ApplicationUser
+            {
+                FulllName = $"{pending.FirstName} {pending.LastName}",
+                Email = pending.Email,
+                UserName = pending.Email,
+                PhoneNumber = pending.PhoneNumber,
+                PasswordHash = pending.PasswordHash,
+                EmailConfirmed = true
+            };
+
+            var result = await _userManager.CreateAsync(user);
+
+            if (!result.Succeeded)
+            {
+                var errors = result.Errors.Select(e => e.Description).ToList();
+
+                return ApiResponse<AuthResponseDto>.Failure(
+                    errors,
+                    "فشل إنشاء الحساب"
+                );
+            }
+
+            // حفظ تاريخ الميلاد في UserProfiles
             var initialProfile = new UserProfile
             {
                 UserId = user.Id,
-                BirthDate = dto.DateOfBirth
+                BirthDate = pending.DateOfBirth
             };
+
             await _context.UserProfiles.AddAsync(initialProfile);
-            await _context.SaveChangesAsync();
 
-
-            // Assign Default Role "User"
+            // إضافة دور User
             if (!await _roleManager.RoleExistsAsync("User"))
             {
                 await _roleManager.CreateAsync(new IdentityRole("User"));
             }
+
             await _userManager.AddToRoleAsync(user, "User");
 
+            // حذف بيانات التسجيل المؤقت
+            _context.PendingRegistrations.Remove(pending);
+            await _context.SaveChangesAsync();
+
+            // إنشاء JWT
             var token = await GenerateJwtTokenAsync(user);
+
             var response = new AuthResponseDto
             {
-                Token = token ,
-                UserId = user.Id ,
+                Token = token,
+                UserId = user.Id,
                 UserName = user.FulllName,
-                Email = user.Email,
+                Email = user.Email!,
                 Role = "User"
             };
 
-            return ApiResponse<AuthResponseDto>.Success(response, "تم إنشاء الحساب بنجاح");
-
+            return ApiResponse<AuthResponseDto>.Success(
+                response,
+                "تم تأكيد البريد الإلكتروني وإنشاء الحساب بنجاح"
+            );
         }
-        #endregion
+        #endregion  
 
         #region LoginAsync
         public async Task<ApiResponse<AuthResponseDto>> LoginAsync(LoginDto dto)

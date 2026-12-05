@@ -24,6 +24,10 @@ namespace HealthyPlatform.Application.DTOs.Auth
 
         [Required(ErrorMessage = "البريد الإلكتروني مطلوب")]
         [EmailAddress(ErrorMessage = "صيغة البريد الإلكتروني غير صحيحة")]
+        [RegularExpression(
+            @"^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$",
+            ErrorMessage = "صيغة البريد الإلكتروني غير صحيحة"
+        )]
         public string Email { get; set; } = string.Empty;
 
         [Required(ErrorMessage = "كلمة السر مطلوبة")]

@@ -26,6 +26,20 @@ namespace HealthyPlatform.WebAPI.Controllers
         }
         #endregion
 
+        #region VerifyRegistrationOtp
+        [HttpPost("verify-registration-otp")]
+        public async Task<IActionResult> VerifyRegistrationOtp(
+            [FromBody] VerifyRegistrationOtpDto dto)
+        {
+            var result = await _authService.VerifyRegistrationOtpAsync(dto);
+
+            if (!result.Succeeded)
+                return BadRequest(result);
+
+            return Ok(result);
+        }
+        #endregion
+
         #region Login
         [HttpPost("login")]
         public async Task<IActionResult> Login([FromBody] LoginDto dto)

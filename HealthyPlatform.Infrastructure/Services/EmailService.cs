@@ -24,14 +24,17 @@ public class EmailService : IEmailService
         var senderEmail = _configuration["SmtpSettings:SenderEmail"];
         var senderPassword = _configuration["SmtpSettings:SenderPassword"];
 
-        if (string.IsNullOrEmpty(smtpHost) || string.IsNullOrEmpty(senderEmail))
+        if (string.IsNullOrWhiteSpace(smtpHost) ||
+             string.IsNullOrWhiteSpace(senderEmail) ||
+             string.IsNullOrWhiteSpace(senderPassword))
         {
-            Console.WriteLine($"[Email Console Log] To: {toEmail} | Subject: {subject} | Body: {body}");
-            return;
+            throw new InvalidOperationException(
+                "إعدادات البريد الإلكتروني غير مكتملة. لا يمكن إرسال رمز التحقق."
+            );
         }
 
         var email = new MimeMessage();
-        email.From.Add(new MailboxAddress("Healthy Life Support", senderEmail));
+        email.From.Add(MailboxAddress.Parse(senderEmail));
         email.To.Add(MailboxAddress.Parse(toEmail));
         email.Subject = subject;
         email.Body = new TextPart(TextFormat.Html) { Text = body };

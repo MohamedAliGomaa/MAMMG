@@ -10,7 +10,7 @@ builder.Services.AddCors(options =>
 {
     options.AddPolicy("AllowAll", policy =>
     {
-        policy.WithOrigins("http://localhost:4200","http://127.0.0.1:5500")
+        policy.WithOrigins("http://localhost:4200","http://127.0.0.1:5500"  , "https://healthylifefe2026.z1.web.core.windows.net")
               .AllowAnyHeader()
               .AllowAnyMethod()
               .AllowCredentials();

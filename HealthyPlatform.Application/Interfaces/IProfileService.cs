@@ -13,15 +13,15 @@ namespace HealthyPlatform.Application.Interfaces
         Task<ApiResponse<UserProfileDto>> GetProfileAsync(string userId);
         Task<ApiResponse<UserProfileDto>> UpdateProfileAsync(string userId, UpdateProfileDto dto);
 
-        // Azure ال 2 ميثود ال هضيفهم دول ضيفتهم فى مرحلة متاخره شوية علشان اتعلم ازاى ارفع صورة على 
+        //// Azure ال 2 ميثود ال هضيفهم دول ضيفتهم فى مرحلة متاخره شوية علشان اتعلم ازاى ارفع صورة على 
 
-        Task<ApiResponse<UserProfileDto>> UploadProfileImageAsync(
-           string userId,
-           Stream imageStream,
-           string fileName,
-           string contentType);
+        //Task<ApiResponse<UserProfileDto>> UploadProfileImageAsync(
+        //   string userId,
+        //   Stream imageStream,
+        //   string fileName,
+        //   string contentType);
 
-        Task<ApiResponse<UserProfileDto>> DeleteProfileImageAsync(string userId);
+        //Task<ApiResponse<UserProfileDto>> DeleteProfileImageAsync(string userId);
 
     }
 }

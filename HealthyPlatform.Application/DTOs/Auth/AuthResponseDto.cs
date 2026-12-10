@@ -15,5 +15,7 @@ namespace HealthyPlatform.Application.DTOs.Auth
         public string Email { get; set; } = string.Empty;
         public string Role { get; set; } = string.Empty;
 
+        // هل المستخدم جديد وسجل لأول مرة؟
+        public bool IsNewUser { get; set; } = false;
     }
 }

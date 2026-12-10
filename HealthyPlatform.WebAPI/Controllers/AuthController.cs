@@ -50,6 +50,21 @@ namespace HealthyPlatform.WebAPI.Controllers
         }
         #endregion
 
+
+        #region GoogleLogin
+        [HttpPost("google-login")]
+        public async Task<IActionResult> GoogleLogin([FromBody] GoogleLoginDto dto)
+        {
+            var result = await _authService.GoogleLoginAsync(dto);
+
+            if (!result.Succeeded)
+                return BadRequest(result);
+
+            return Ok(result);
+        }
+        #endregion
+
+
         #region ForgotPassword
         [HttpPost("forgot-password")]
         public async Task<IActionResult> ForgotPassword([FromBody] ForgotPasswordDto dto)

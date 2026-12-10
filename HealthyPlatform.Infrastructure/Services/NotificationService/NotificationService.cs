@@ -1,5 +1,7 @@
-﻿using HealthyPlatform.Application.DTOs.Notification;
+﻿using HealthyPlatform.Application.Common;
+using HealthyPlatform.Application.DTOs.Notification;
 using HealthyPlatform.Application.Interfaces.NotificationService;
+using HealthyPlatform.Domain.Entities;
 using HealthyPlatform.Domain.Entities.Notification;
 using HealthyPlatform.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
@@ -99,6 +101,7 @@ namespace HealthyPlatform.Infrastructure.Services.NotificationService
 
 
 
+      
 
 
 

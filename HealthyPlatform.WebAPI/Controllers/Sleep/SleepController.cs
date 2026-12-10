@@ -119,5 +119,24 @@ namespace HealthyPlatform.WebAPI.Controllers.Sleep
             return Ok(result);
         }
         #endregion
+
+        #region GetLatest
+        // GET /api/sleep/latest
+        // بيرجع آخر نومة (النهاردة أو امبارح) ونسبتها من الهدف
+        [HttpGet("latest")]
+        public async Task<IActionResult> GetLatest()
+        {
+            // رقم المستخدم من الـ Token (مش من الفرونت، عشان محدش يتلاعب)
+            var userId = User.FindFirstValue(ClaimTypes.NameIdentifier);
+            if (userId == null) return Unauthorized();
+
+            var result = await _sleepService.GetLatestAsync(userId);
+
+            if (!result.Succeeded) return BadRequest(result);
+            return Ok(result);
+        }
+
+        #endregion
+
     }
 }

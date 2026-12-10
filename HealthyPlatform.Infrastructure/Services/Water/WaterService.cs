@@ -223,11 +223,6 @@ namespace HealthyPlatform.Infrastructure.Services.Water
 
         }
 
-        public static class NotificationLinks
-        {
-            public const string Water = "/water";
-        }
-
         #endregion
 
     }

@@ -1,4 +1,5 @@
 ﻿using HealthyPlatform.Application.Interfaces;
+using HealthyPlatform.Application.Interfaces.Dashboard;
 using HealthyPlatform.Application.Interfaces.IBlobStorageService;
 using HealthyPlatform.Application.Interfaces.ICardioService;
 using HealthyPlatform.Application.Interfaces.ISleep;
@@ -10,6 +11,7 @@ using HealthyPlatform.Infrastructure.Persistence;
 using HealthyPlatform.Infrastructure.Services;
 using HealthyPlatform.Infrastructure.Services.BlobStorageService;
 using HealthyPlatform.Infrastructure.Services.CardioService;
+using HealthyPlatform.Infrastructure.Services.Dashbord;
 using HealthyPlatform.Infrastructure.Services.NotificationService;
 using HealthyPlatform.Infrastructure.Services.Sleep;
 using HealthyPlatform.Infrastructure.Services.Water;
@@ -114,7 +116,7 @@ namespace HealthyPlatform.Infrastructure
             //
             services.AddHostedService<WaterReminderWorker>();
             //
-            //
+            services.AddScoped<IDashboardService, DashboardService>();
             return services;
 
 

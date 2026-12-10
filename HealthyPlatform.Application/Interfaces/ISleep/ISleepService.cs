@@ -27,5 +27,10 @@ namespace HealthyPlatform.Application.Interfaces.ISleep
 
         // جديد: حذف سجل (زرار Delete)
         Task<ApiResponse<bool>> DeleteSleepAsync(string userId, int id);
+
+        // جديد: آخر نومة (النهاردة أو امبارح) ونسبتها من الهدف: كارت Sleep وSleep Well
+        Task<ApiResponse<SleepLatestDto>> GetLatestAsync(string userId);
+
+
     }
 }

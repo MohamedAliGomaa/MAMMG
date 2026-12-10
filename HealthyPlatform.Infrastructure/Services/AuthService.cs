@@ -1,4 +1,5 @@
-﻿using HealthyPlatform.Application.Common;
+﻿using Google.Apis.Auth;
+using HealthyPlatform.Application.Common;
 using HealthyPlatform.Application.DTOs.Auth;
 using HealthyPlatform.Application.Interfaces;
 using HealthyPlatform.Domain.Entities;
@@ -358,6 +359,135 @@ namespace HealthyPlatform.Infrastructure.Services
 
         #endregion
 
+
+        #region GoogleLoginAsync
+        public async Task<ApiResponse<AuthResponseDto>> GoogleLoginAsync(GoogleLoginDto dto)
+        {
+            try
+            {
+                if (string.IsNullOrWhiteSpace(dto.IdToken))
+                {
+                    return ApiResponse<AuthResponseDto>.Failure(
+                        "Google Token مطلوب"
+                    );
+                }
+
+                // التحقق من صحة التوكن باستخدام Google
+                var settings = new GoogleJsonWebSignature.ValidationSettings
+                {
+                    Audience = new[]
+                    {
+                _configuration["GoogleAuth:ClientId"]!
+            }
+                };
+
+                var payload = await GoogleJsonWebSignature.ValidateAsync(
+                    dto.IdToken,
+                    settings
+                );
+
+                // التأكد من أن البريد الإلكتروني موثق من Google
+                if (string.IsNullOrWhiteSpace(payload.Email) ||
+                    !payload.EmailVerified)
+                {
+                    return ApiResponse<AuthResponseDto>.Failure(
+                        "تعذر التحقق من البريد الإلكتروني باستخدام Google"
+                    );
+                }
+
+                var email = payload.Email.Trim().ToLower();
+
+                // البحث عن المستخدم
+                var user = await _userManager.FindByEmailAsync(email);
+
+                bool isNewUser = false;
+
+                // لو المستخدم مش موجود ننشئ حساب جديد
+                if (user == null)
+                {
+                    var fullName = !string.IsNullOrWhiteSpace(payload.Name)
+                        ? payload.Name
+                        : email.Split('@')[0];
+
+                    user = new ApplicationUser
+                    {
+                        FulllName = fullName,
+                        Email = email,
+                        UserName = email,
+                        EmailConfirmed = true
+                    };
+
+                    var createResult = await _userManager.CreateAsync(user);
+
+                    if (!createResult.Succeeded)
+                    {
+                        return ApiResponse<AuthResponseDto>.Failure(
+                            createResult.Errors.Select(e => e.Description).ToList(),
+                            "فشل إنشاء حساب Google"
+                        );
+                    }
+
+                    // التأكد من وجود دور User
+                    if (!await _roleManager.RoleExistsAsync("User"))
+                    {
+                        await _roleManager.CreateAsync(new IdentityRole("User"));
+                    }
+
+                    var roleResult = await _userManager.AddToRoleAsync(user, "User");
+
+                    if (!roleResult.Succeeded)
+                    {
+                        await _userManager.DeleteAsync(user);
+
+                        return ApiResponse<AuthResponseDto>.Failure(
+                            roleResult.Errors.Select(e => e.Description).ToList(),
+                            "فشل إضافة دور المستخدم"
+                        );
+                    }
+
+                    isNewUser = true;
+                }
+
+                // لو الحساب موجود بالفعل نستخدم دوره الحالي
+                var roles = await _userManager.GetRolesAsync(user);
+                var role = roles.FirstOrDefault() ?? "User";
+
+                // إنشاء JWT الخاص بتطبيقنا
+                var token = await GenerateJwtTokenAsync(user);
+
+                var response = new AuthResponseDto
+                {
+                    Token = token,
+                    UserId = user.Id,
+                    UserName = user.FulllName,
+                    Email = user.Email!,
+                    Role = role,
+                    IsNewUser = isNewUser
+                };
+
+                return ApiResponse<AuthResponseDto>.Success(
+                    response,
+                    isNewUser
+                        ? "تم إنشاء الحساب باستخدام Google بنجاح"
+                        : "تم تسجيل الدخول باستخدام Google بنجاح"
+                );
+            }
+            catch (InvalidJwtException)
+            {
+                return ApiResponse<AuthResponseDto>.Failure(
+                    "Google Token غير صالح أو منتهي الصلاحية"
+                );
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine($"Google Login Error: {ex}");
+
+                return ApiResponse<AuthResponseDto>.Failure(
+                    "حدث خطأ أثناء تسجيل الدخول باستخدام Google"
+                );
+            }
+        }
+        #endregion
 
     }
 }

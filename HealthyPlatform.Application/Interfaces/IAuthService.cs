@@ -19,5 +19,7 @@ namespace HealthyPlatform.Application.Interfaces
         Task<ApiResponse<string>> VerifyOtpAsync(VerifyOtpDto dto);
         Task<ApiResponse<string>> ResetPasswordAsync(ResetPasswordDto dto);
 
+        Task<ApiResponse<AuthResponseDto>> GoogleLoginAsync(GoogleLoginDto dto);
+
     }
 }

@@ -63,5 +63,40 @@ namespace HealthyPlatform.API.Controllers
         }
 
 
+
+
+        // GET /api/nutrition/weekly
+        // بيرجع سعرات آخر 7 أيام (Weekly Calories) وإجمالي الأسبوع
+        [HttpGet("weekly")]
+        public async Task<IActionResult> GetWeeklyCalories()
+        {
+            // رقم المستخدم من الـ Token (مش من الفرونت، عشان محدش يتلاعب)
+            var userId = User.FindFirstValue(ClaimTypes.NameIdentifier);
+            if (userId == null) return Unauthorized();
+
+            var result = await _nutritionService.GetWeeklyCaloriesAsync(userId);
+
+            if (!result.Succeeded) return BadRequest(result);
+            return Ok(result);
+        }
+
+
+        // GET /api/nutrition/today-summary
+        // بيرجع ملخص أكل النهاردة: السعرات والماكروز وقايمة الأصناف اللي اتاكلت
+        [HttpGet("today-summary")]
+        public async Task<IActionResult> GetTodaySummary()
+        {
+            // رقم المستخدم من الـ Token (مش من الفرونت، عشان محدش يتلاعب)
+            var userId = User.FindFirstValue(ClaimTypes.NameIdentifier);
+            if (userId == null) return Unauthorized();
+
+            var result = await _nutritionService.GetTodaySummaryAsync(userId);
+
+            if (!result.Succeeded) return BadRequest(result);
+            return Ok(result);
+        }
+
     }
 }
+
+

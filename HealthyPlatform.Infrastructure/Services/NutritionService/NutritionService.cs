@@ -1,20 +1,23 @@
 ﻿using HealthyPlatform.Application.Common;
 using HealthyPlatform.Application.DTOs.Nutrition;
 using HealthyPlatform.Application.Interfaces;
+using HealthyPlatform.Application.Interfaces.NotificationService;
 using HealthyPlatform.Domain.Entities;
 using HealthyPlatform.Domain.Enums;
 using HealthyPlatform.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
+using System.Globalization;
 
 namespace HealthyPlatform.Infrastructure.Services;
 
 public class NutritionService : INutritionService
 {
     private readonly ApplicationDbContext _context;
-
-    public NutritionService(ApplicationDbContext context)
+    private readonly INotificationService _notificationService;
+    public NutritionService(ApplicationDbContext context, INotificationService notificationService)
     {
         _context = context;
+        _notificationService = notificationService;
     }
 
     #region GenerateMealPlanAsync
@@ -177,8 +180,52 @@ public class NutritionService : INutritionService
             // والنتيجة المطلوبة (العلامة موجودة) متحققة، فمش خطأ
         }
 
+        if (isEaten)
+        {
+            await TryNotifyCalorieGoalAsync(userId, today, item.MealPlan);
+        }
+
         // نرجع الخطة كاملة بالملخص المحدّث (المأكول والمتبقي والماكروز)
         return await GetCurrentMealPlanAsync(userId);
+    }
+    #endregion
+
+    #region GetWeeklyCaloriesAsync
+    // بترجع سعرات آخر 7 أيام (النهاردة هو آخر يوم) لرسم Weekly Calories
+    public async Task<ApiResponse<NutritionWeeklyDto>> GetWeeklyCaloriesAsync(string userId)
+    {
+        // آخر 7 أيام: النهاردة بتوقيت مصر، وأول يوم هو النهاردة ناقص 6 أيام
+        var today = EgyptTime.TodayLocal();
+        var firstDay = today.AddDays(-6);
+
+        // مجموع سعرات كل يوم: تاريخ اليوم ← السعرات
+        // الشرط على UserId: كل مستخدم يحسب من سجلاته بس
+        // (Date متخزن كتاريخ من غير توقيت فبنقارنه مباشرة من غير تحويل UTC)
+        var caloriesByDate = await _context.MealLogs
+            .Where(m => m.UserId == userId && m.Date >= firstDay && m.Date <= today)
+            .GroupBy(m => m.Date)
+            .Select(g => new { Date = g.Key, Calories = g.Sum(x => x.Calories) })
+            .ToDictionaryAsync(x => x.Date, x => x.Calories);
+
+        // نبني الأيام السبعة من الأقدم للأحدث
+        // اليوم اللي مفيهوش أكل بيرجع null (مش صفر) عشان الفرونت يسيب العمود فاضي
+        var days = Enumerable.Range(0, 7)
+            .Select(i => firstDay.AddDays(i))
+            .Select(date => new NutritionDayDto
+            {
+                Date = date.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
+                Calories = caloriesByDate.TryGetValue(date, out var calories)
+                    ? Math.Round(calories, 1)
+                    : (double?)null
+            })
+            .ToList();
+
+        return ApiResponse<NutritionWeeklyDto>.Success(new NutritionWeeklyDto
+        {
+            Days = days,
+            // إجمالي الأسبوع، وصفر لو مفيش أكل مسجل خالص
+            TotalCalories = Math.Round(days.Sum(d => d.Calories ?? 0), 1)
+        });
     }
     #endregion
 
@@ -192,6 +239,71 @@ public class NutritionService : INutritionService
             .Include(m => m.FoodItem)
             .Where(m => m.UserId == userId && m.Date == today)
             .ToListAsync();
+    }
+    #endregion
+
+    #region GetTodaySummaryAsync
+    // بترجع ملخص أكل النهاردة: السعرات والماكروز والأصناف اللي اتاكلت (للداشبورد)
+    public async Task<ApiResponse<NutritionTodayDto>> GetTodaySummaryAsync(string userId)
+    {
+        // الهدف والوزن من البروفايل (لو مش موجودين نرفض، لأن أهداف الماكروز بتتحسب منهم)
+        var profile = await _context.UserProfiles.FirstOrDefaultAsync(p => p.UserId == userId);
+        if (profile == null || profile.DailyCalorieGoal <= 0)
+            return ApiResponse<NutritionTodayDto>.Failure("برجاء إكمال بيانات البروفايل وتحديد السعرات أولاً");
+
+        // الأصناف اللي المستخدم علّم عليها "تم الأكل" النهاردة (بالقيم اللي اتنسخت وقت التعليم)
+        var logs = await GetTodayLogsAsync(userId);
+
+        // أهداف الماكروز اليومية بالجرام
+        var macros = HealthCalculator.CalculateMacroTargets(profile.DailyCalorieGoal, profile.CurrentWeightKg);
+
+        // جرامات الماكروز اللي اتاكلت النهاردة
+        var protein = Math.Round(logs.Sum(l => l.Protein), 1);
+        var carbs = Math.Round(logs.Sum(l => l.Carbs), 1);
+        var fat = Math.Round(logs.Sum(l => l.Fat), 1);
+
+        // سعرات كل ماكرو: البروتين والكارب 4 سعرات للجرام، والدهون 9
+        var proteinKcal = protein * 4;
+        var carbsKcal = carbs * 4;
+        var fatKcal = fat * 9;
+        var macroKcal = proteinKcal + carbsKcal + fatKcal;
+
+        // نسبة الماكرو من سعرات الماكروز (صفر لو مفيش أكل، عشان مفيش قسمة على صفر)
+        double Share(double kcal) => macroKcal > 0 ? Math.Round(kcal * 100.0 / macroKcal, 1) : 0;
+
+        return ApiResponse<NutritionTodayDto>.Success(new NutritionTodayDto
+        {
+            TargetCalories = profile.DailyCalorieGoal,
+            ConsumedCalories = Math.Round(logs.Sum(l => l.Calories), 1),
+            EntriesCount = logs.Count,                    // "meals recorded": عدد الأصناف
+            ProteinConsumed = protein,
+            CarbsConsumed = carbs,
+            FatConsumed = fat,
+            ProteinTarget = macros.Protein,
+            CarbsTarget = macros.Carbs,
+            FatTarget = macros.Fat,
+            ProteinPercent = Share(proteinKcal),
+            CarbsPercent = Share(carbsKcal),
+            FatPercent = Share(fatKcal),
+
+            // Today's Meals: مرتبة إفطار ثم غداء ثم سناك ثم عشاء، وجوه الوجبة الواحدة بترتيب التعليم
+            Meals = logs
+                .OrderBy(l => l.MealType switch
+                {
+                    MealType.Breakfast => 1,
+                    MealType.Lunch => 2,
+                    MealType.Snack => 3,
+                    _ => 4
+                })
+                .ThenBy(l => l.Id)
+                .Select(l => new NutritionEntryDto
+                {
+                    FoodName = l.FoodItem.Name,
+                    MealType = l.MealType.ToString(),
+                    Calories = Math.Round(l.Calories, 1)
+                })
+                .ToList()
+        });
     }
     #endregion
 
@@ -269,4 +381,43 @@ public class NutritionService : INutritionService
         };
     }
     #endregion
+
+    #region TryNotifyCalorieGoalAsync
+    // بتبعت إشعار "أكلت كل خطتك" مرة واحدة في اليوم
+    private async Task TryNotifyCalorieGoalAsync(string userId, DateTime today, MealPlan plan)
+    {
+        // نجيب الأصناف الأول ونجمع في الذاكرة (زي ما MapToDto بتعمل)
+        var items = await _context.MealPlanItems
+            .Where(i => i.MealPlan.Id == plan.Id)
+            .ToListAsync();
+        var planned = items.Sum(i => i.Calories);
+
+        if (planned <= 0) return;
+
+        // اللي اتعلّم إنه اتاكل النهاردة
+        var logs = await GetTodayLogsAsync(userId);
+        var consumed = logs.Sum(l => l.Calories);
+
+        // هامش 1 سعر بس لتقريب الأرقام
+        if (consumed < planned - 1) return;
+
+        // هل اتبعت الإشعار ده النهاردة قبل كده؟
+        var (startUtc, endUtc) = EgyptTime.DayRangeUtc(today);
+        var alreadySent = await _context.Notifications.AnyAsync(n =>
+            n.UserId == userId && n.Type == "Calories" &&
+            n.CreatedAt >= startUtc && n.CreatedAt < endUtc);
+
+        if (alreadySent) return;
+
+        await _notificationService.CreateAsync(
+            userId,
+            "ما شاء الله!",
+            "أكلت كل خطتك النهاردة، كمّل كده!",
+            "Calories",
+            NotificationLinks.Meals);
+    }
+    #endregion
+
+
+
 }

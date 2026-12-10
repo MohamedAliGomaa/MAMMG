@@ -317,7 +317,41 @@ namespace HealthyPlatform.Infrastructure.Services.Sleep
         #endregion
 
 
+        #region GetLatestAsync
+        // بترجع آخر نومة (النهاردة أو امبارح) ونسبتها من الهدف: كارت Sleep وSleep Well في الداشبورد
+        public async Task<ApiResponse<SleepLatestDto>> GetLatestAsync(string userId)
+        {
+            // sleepDate هو اليوم اللي نام فيه، فنوم الليلة اللي فاتت تاريخه امبارح غالباً
+            var today = EgyptTime.TodayLocal();
+            var oldest = today.AddDays(-1);
 
+            // أحدث سجل للمستخدم ده في الفترة دي
+            var last = await _context.SleepLogs
+                .Where(s => s.UserId == userId && s.SleepDate >= oldest && s.SleepDate <= today)
+                .OrderByDescending(s => s.SleepDate)
+                .FirstOrDefaultAsync();
+
+            // مفيش سجل حديث: الفرونت يعرض "No sleep recorded"
+            if (last == null)
+            {
+                return ApiResponse<SleepLatestDto>.Success(new SleepLatestDto
+                {
+                    HasRecord = false,
+                    GoalMinutes = DailyGoalMinutes
+                });
+            }
+
+            return ApiResponse<SleepLatestDto>.Success(new SleepLatestDto
+            {
+                HasRecord = true,
+                SleepDate = last.SleepDate.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
+                DurationMinutes = last.DurationMinutes,
+                GoalMinutes = DailyGoalMinutes,
+                // النسبة ممكن تعدي 100 والفرونت يقص الشريط
+                GoalPercent = Math.Round(last.DurationMinutes * 100.0 / DailyGoalMinutes, 1)
+            });
+        }
+        #endregion
 
 
 

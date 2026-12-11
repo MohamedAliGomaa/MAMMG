@@ -98,11 +98,47 @@ Gender and Goal match the message exactly.
 
 ### Cardio
 
-* `PUT /api/Cardio/today` body `{durationMinutes, activityType?, distanceKm?, calories?}` - still
-  an upsert for today. `activityType` accepts `indoor` / `outdoor` / `bodyweight` or `1` / `2` / `3`.
-* `GET /api/Cardio/history?from=&to=` - new endpoint, oldest first, each row
-  `{id, date, durationMinutes, activityType, activityTypeId, distanceKm, calories}`.
-* `GET /api/Cardio/today` returns the same extra fields.
+Cardio is stored **per session**, one row per session, not one row per day. Two sessions on the
+same day are two rows, each with its own type, duration, distance, calories and time (Dec 12
+requirement).
+
+* `POST /api/Cardio` body `{activityType, durationMinutes, distanceKm?, calories?, performedAt}`.
+  Response `data` is the created session, with its `id`:
+
+  ```json
+  { "id": 41, "activityType": "outdoor", "activityTypeId": 2, "durationMinutes": 15,
+    "distanceKm": 2.0, "calories": 100,
+    "performedAt": "2026-12-12T05:10:00Z", "date": "2026-12-12", "time": "07:10" }
+  ```
+
+  * `activityType` is required. `durationMinutes` 1..600 per session (a day total is not
+    bounded, because it is a sum). `distanceKm` 0..500 and `calories` 0..20000 are optional.
+  * `performedAt` is required, ISO 8601 UTC, and must not be in the future (400 otherwise).
+  * `date` and `time` are the Cairo date and time of `performedAt`, for display; `performedAt`
+    is the stored value.
+* `GET /api/Cardio?from=&to=` returns every session in the range, oldest first. `from` and `to`
+  are `yyyy-MM-dd`, both ends included, matched on the Cairo date. No parameters: every session.
+* `PUT /api/Cardio/{id}` takes the same body as `POST` and **replaces** the session: an optional
+  field sent as `null` is cleared. 400 when the id does not belong to the caller.
+* `DELETE /api/Cardio/{id}` deletes the session and returns the deleted session.
+* `GET /api/Cardio/today` is now the **daily total over today's sessions**: `isDone`,
+  `sessionCount`, `durationMinutes` (sum), `distanceKm` (sum, `null` if no session has one),
+  `calories` (sum, `null` if none), and `activityType` / `activityTypeId` only when every session
+  of the day has the same type (otherwise `null`).
+* `PUT /api/Cardio/today` body `{durationMinutes, activityType?, distanceKm?, calories?}` is kept
+  for the existing Angular dashboard and now **replaces all of today's sessions with a single
+  one**. `durationMinutes` stays 5..300 here. The Flutter client should not use it; it should use
+  `POST /api/Cardio` and `PUT /api/Cardio/{id}`.
+* `DELETE /api/Cardio/today` clears today: it deletes every session of today.
+* `GET /api/Cardio/history?from=&to=` is kept and now returns one row per session with the same
+  fields as before (`id, date, durationMinutes, activityType, activityTypeId, distanceKm, calories`).
+* `GET /api/Cardio/weekly` keeps its shape; each day's `durationMinutes` is the sum of that day's
+  sessions.
+
+`activityType` still uses the existing `CardioActivityType` enum: `1` Indoor, `2` Outdoor,
+`3` Bodyweight (names or numbers accepted). Walking, running and cycling are not separate values
+yet. If the client needs them as distinct types, the enum can be extended with `4` / `5` / `6`
+(additive, no data change) - tell us which values to add and in which order.
 
 ### Weight
 
@@ -142,12 +178,18 @@ in `swagger.json`. The AI service owns those shapes.
 1. `POST /api/Water` returns the created row plus the summary instead of only the summary.
 2. Automatic validation errors now return the envelope instead of `{"errors": {...}}`.
 3. `POST /api/Auth/login`, `verify-registration-otp` and `google-login` return two extra fields.
+4. Cardio is stored per session. `GET /api/Cardio/today` is a total over today's sessions,
+   `PUT /api/Cardio/today` replaces today's sessions with one, and `GET /api/Cardio/history`
+   returns one row per session instead of one per day.
 
 Nothing was renamed or removed, no route was changed, and JWT bearer auth is untouched.
 
 ## Regenerating `docs/swagger.json`
 
 ```bash
+# once per machine (the tool is not in the repo manifest)
+dotnet tool install --global Swashbuckle.AspNetCore.Cli --version 6.6.2
+
 dotnet build
 ConnectionStrings__DefaultConnection="Server=.;Database=x;Trusted_Connection=True" \
 JwtSettings__Key="design-time-only-key-0123456789abcdef0123456789abcdef" \
@@ -155,6 +197,8 @@ JwtSettings__Issuer="HealthyPlatform" JwtSettings__Audience="HealthyPlatform" \
 dotnet swagger tofile --output docs/swagger.json \
   HealthyPlatform.WebAPI/bin/Debug/net8.0/HealthyPlatform.WebAPI.dll v1
 ```
+
+Running the app and reading `/swagger/v1/swagger.json` produces the same file.
 
 (The app itself reads the real connection string and JWT settings from App Service configuration;
 they are only needed so the host can be built at design time.)
@@ -166,7 +210,23 @@ needed at runtime (login writes to `RefreshTokens`). The idempotent script is co
 `docs/AddFlutterApiContract.sql` and can be run as-is in the Azure Portal query editor on
 `HealthyPlatformDb`, or with `dotnet ef database update`.
 
-One migration: `AddFlutterApiContract` - adds `SleepLogs.Note`, `MealLogs.EatenAt`,
-`FoodItems.NameAr` (plus Arabic names for the 13 seeded foods), `CardioLogs.ActivityType`,
-`CardioLogs.DistanceKm`, `CardioLogs.Calories`, and the `RefreshTokens` table. It is additive:
-no column is dropped or renamed.
+Two migrations:
+
+1. `AddFlutterApiContract` - adds `SleepLogs.Note`, `MealLogs.EatenAt`, `FoodItems.NameAr`
+   (plus Arabic names for the 13 seeded foods), `CardioLogs.ActivityType`,
+   `CardioLogs.DistanceKm`, `CardioLogs.Calories`, and the `RefreshTokens` table. It is additive:
+   no column is dropped or renamed.
+2. `AddCardioSessions` - turns `CardioLogs` into one row per session. It adds
+   `CardioLogs.PerformedAt` (UTC), drops the unique index on `(UserId, Date)` so a day can hold
+   several sessions, and adds an index on `(UserId, PerformedAt)`.
+
+**What happens to existing cardio rows.** Nothing is deleted or merged. Every existing row stays
+exactly one cardio session and keeps its date and its minutes, distance and calories; it only
+gains `PerformedAt`, set to 12:00 UTC on its own `Date` (14:00 or 15:00 in Cairo), so the Cairo
+date of the row does not change and it lands in the same day, week and dashboard column as
+before. Rows that never had an activity type keep `ActivityType = null`, and the API returns
+`activityType: null` for them.
+
+`docs/AddFlutterApiContract.sql` is the idempotent script for **both** migrations (it is the full
+`dotnet ef migrations script --idempotent` output), so one run on `HealthyPlatformDb` brings the
+database up to date.

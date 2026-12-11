@@ -171,9 +171,12 @@ namespace HealthyPlatform.Infrastructure.Persistence
                 // التاريخ بيتخزن كتاريخ بس من غير ساعة
                 e.Property(c => c.Date).HasColumnType("date");
 
-                // قاعدة: جلسة واحدة لكل مستخدم في كل يوم
-                // المستخدم ممكن يبقى عنده جلسات كتير (جلسة كل يوم)، بس مفيش جلستين لنفس اليوم
-                e.HasIndex(c => new { c.UserId, c.Date }).IsUnique();
+                // قاعدة: جلسة كارديو لكل صف، والمستخدم ممكن يسجل أكتر من جلسة في نفس اليوم
+                // فمفيش Index فريد على (UserId, Date) زي الأول - اليوم بيتجمع من جلساته
+                e.HasIndex(c => new { c.UserId, c.Date });
+
+                // وقت الجلسة UTC، وIndex بيسرع جلب جلسات مستخدم في فترة (GET /api/Cardio?from=&to=)
+                e.HasIndex(c => new { c.UserId, c.PerformedAt });
 
                 // نوع النشاط بيتخزن كرقم (1 Indoor, 2 Outdoor, 3 Bodyweight)
                 e.Property(c => c.ActivityType).HasConversion<int>();

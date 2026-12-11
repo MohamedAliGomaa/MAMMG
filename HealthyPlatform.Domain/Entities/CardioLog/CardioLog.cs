@@ -8,7 +8,8 @@ using System.Threading.Tasks;
 namespace HealthyPlatform.Domain.Entities.CardioLog
 {
 
-    // جلسة كارديو واحدة: صف واحد لكل مستخدم في كل يوم
+    // جلسة كارديو واحدة: صف واحد لكل جلسة (مش صف واحد لكل يوم)
+    // المستخدم ممكن يسجل أكتر من جلسة في نفس اليوم، وكل واحدة ليها نوعها ووقتها وتفاصيلها
     public class CardioLog
     {
         public int Id { get; set; }
@@ -16,11 +17,15 @@ namespace HealthyPlatform.Domain.Entities.CardioLog
         // صاحب الجلسة
         public string UserId { get; set; } = string.Empty;
 
-        // تاريخ الجلسة بتوقيت مصر من غير وقت
-        // السيرفر هو اللي بيحدده (النهاردة) والفرونت مبيبعتوش
+        // تاريخ اليوم اللي اتعملت فيه الجلسة بتوقيت مصر (من غير وقت)
+        // بيتحسب من PerformedAt، وبيستخدم في تجميع اليوم والأسبوع والداشبورد
         public DateTime Date { get; set; }
 
-        // مدة الكارديو بالدقايق: المستخدم بيختارها والسيرفر بيفحصها (5 إلى 300)
+        // وقت الجلسة بالظبط (بنخزنه UTC زي باقي الأوقات في المشروع)
+        // السيرفر بيحدده من اللي الفرونت بيبعته، ومينفعش يكون في المستقبل
+        public DateTime PerformedAt { get; set; }
+
+        // مدة الجلسة بالدقايق
         public int DurationMinutes { get; set; }
 
         // نوع النشاط (Indoor / Outdoor / Bodyweight) - اختياري عشان السجلات القديمة

@@ -1414,3 +1414,82 @@ GO
 COMMIT;
 GO
 
+BEGIN TRANSACTION;
+GO
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261211233950_AddCardioSessions'
+)
+BEGIN
+    DROP INDEX [IX_CardioLogs_UserId_Date] ON [CardioLogs];
+END;
+GO
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261211233950_AddCardioSessions'
+)
+BEGIN
+    ALTER TABLE [CardioLogs] ADD [PerformedAt] datetime2 NULL;
+END;
+GO
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261211233950_AddCardioSessions'
+)
+BEGIN
+
+    UPDATE [CardioLogs]
+    SET [PerformedAt] = DATEADD(hour, 12, CAST([Date] AS datetime2))
+    WHERE [PerformedAt] IS NULL;
+END;
+GO
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261211233950_AddCardioSessions'
+)
+BEGIN
+    DECLARE @var2 sysname;
+    SELECT @var2 = [d].[name]
+    FROM [sys].[default_constraints] [d]
+    INNER JOIN [sys].[columns] [c] ON [d].[parent_column_id] = [c].[column_id] AND [d].[parent_object_id] = [c].[object_id]
+    WHERE ([d].[parent_object_id] = OBJECT_ID(N'[CardioLogs]') AND [c].[name] = N'PerformedAt');
+    IF @var2 IS NOT NULL EXEC(N'ALTER TABLE [CardioLogs] DROP CONSTRAINT [' + @var2 + '];');
+    ALTER TABLE [CardioLogs] ALTER COLUMN [PerformedAt] datetime2 NOT NULL;
+END;
+GO
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261211233950_AddCardioSessions'
+)
+BEGIN
+    CREATE INDEX [IX_CardioLogs_UserId_Date] ON [CardioLogs] ([UserId], [Date]);
+END;
+GO
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261211233950_AddCardioSessions'
+)
+BEGIN
+    CREATE INDEX [IX_CardioLogs_UserId_PerformedAt] ON [CardioLogs] ([UserId], [PerformedAt]);
+END;
+GO
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261211233950_AddCardioSessions'
+)
+BEGIN
+    INSERT INTO [__EFMigrationsHistory] ([MigrationId], [ProductVersion])
+    VALUES (N'20261211233950_AddCardioSessions', N'8.0.11');
+END;
+GO
+
+COMMIT;
+GO
+

@@ -1994,7 +1994,7 @@
         "tags": [
           "Cardio"
         ],
-        "summary": "حالة كارديو النهاردة: Done ولا لأ، المدة، ونوع النشاط والمسافة والسعرات.",
+        "summary": "حالة كارديو النهاردة: إجمالي كل جلسات النهاردة (المدة والمسافة والسعرات وعدد الجلسات).\r\nنوع النشاط بيرجع لو كل جلسات اليوم من نفس النوع، وغير كده null.",
         "responses": {
           "200": {
             "description": "OK",
@@ -2062,7 +2062,7 @@
         "tags": [
           "Cardio"
         ],
-        "summary": "تسجيل/تعديل كارديو النهاردة (upsert): المدة مطلوبة، ونوع النشاط (indoor/outdoor/bodyweight)\r\nوالمسافة والسعرات اختياريين.",
+        "summary": "تسجيل كارديو النهاردة كرقم واحد (للداشبورد القديم): المدة مطلوبة، ونوع النشاط\r\n(indoor/outdoor/bodyweight) والمسافة والسعرات اختياريين.\r\nبيستبدل كل جلسات النهاردة بجلسة واحدة - العميل الجديد يسجل جلسة جلسة بـ POST /api/Cardio.",
         "requestBody": {
           "content": {
             "application/json": {
@@ -2149,7 +2149,7 @@
         "tags": [
           "Cardio"
         ],
-        "summary": "إلغاء علامة Done: بيمسح جلسة النهاردة.",
+        "summary": "إلغاء علامة Done: بيمسح كل جلسات النهاردة.",
         "responses": {
           "200": {
             "description": "OK",
@@ -2289,7 +2289,7 @@
         "tags": [
           "Cardio"
         ],
-        "summary": "سجل جلسات الكارديو في فترة (from و to اختياريين بصيغة yyyy-MM-dd)، من الأقدم للأحدث.",
+        "summary": "سجل جلسات الكارديو في فترة (from و to اختياريين بصيغة yyyy-MM-dd)، من الأقدم للأحدث.\r\nصف لكل جلسة. نفس GET /api/Cardio من غير حقول الوقت.",
         "parameters": [
           {
             "name": "from",
@@ -2325,6 +2325,360 @@
               "text/json": {
                 "schema": {
                   "$ref": "#/components/schemas/CardioHistoryDtoListApiResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ObjectApiResponse"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ObjectApiResponse"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ObjectApiResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/Cardio": {
+      "post": {
+        "tags": [
+          "Cardio"
+        ],
+        "summary": "تسجيل جلسة كارديو جديدة: النوع والمدة والمسافة والسعرات ووقت الجلسة (ISO 8601 UTC).\r\nبيرجع الجلسة اللي اتسجلت برقمها. أكتر من جلسة في نفس اليوم مسموح.",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateCardioSessionDto"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateCardioSessionDto"
+              }
+            },
+            "application/*+json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateCardioSessionDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/CardioSessionDtoApiResponse"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CardioSessionDtoApiResponse"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CardioSessionDtoApiResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ObjectApiResponse"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ObjectApiResponse"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ObjectApiResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      },
+      "get": {
+        "tags": [
+          "Cardio"
+        ],
+        "summary": "كل جلسات الكارديو في فترة (from و to اختياريين بصيغة yyyy-MM-dd، وبيشملوا اليومين)،\r\nمن الأقدم للأحدث. من غير باراميترز بيرجع كل الجلسات.",
+        "parameters": [
+          {
+            "name": "from",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "date-time"
+            }
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "date-time"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/CardioSessionDtoListApiResponse"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CardioSessionDtoListApiResponse"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CardioSessionDtoListApiResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ObjectApiResponse"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ObjectApiResponse"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ObjectApiResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/Cardio/{id}": {
+      "put": {
+        "tags": [
+          "Cardio"
+        ],
+        "summary": "تعديل جلسة موجودة بالرقم اللي رجع من الإضافة. التعديل بيستبدل الجلسة بالكامل\r\n(أي حقل اختياري مبعوت null بيتشال من الجلسة).",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateCardioSessionDto"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateCardioSessionDto"
+              }
+            },
+            "application/*+json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateCardioSessionDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/CardioSessionDtoApiResponse"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CardioSessionDtoApiResponse"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CardioSessionDtoApiResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ObjectApiResponse"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ObjectApiResponse"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ObjectApiResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "Cardio"
+        ],
+        "summary": "حذف جلسة بالرقم. بيرجع الجلسة اللي اتمسحت.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/CardioSessionDtoApiResponse"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CardioSessionDtoApiResponse"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CardioSessionDtoApiResponse"
                 }
               }
             }
@@ -6111,16 +6465,13 @@
         },
         "additionalProperties": false
       },
-      "CardioTodayDto": {
+      "CardioSessionDto": {
         "type": "object",
         "properties": {
-          "isDone": {
-            "type": "boolean"
-          },
-          "durationMinutes": {
+          "id": {
             "type": "integer",
-            "format": "int32",
-            "nullable": true
+            "description": "رقم الجلسة (نفسه المستخدم في PUT وDELETE).",
+            "format": "int32"
           },
           "activityType": {
             "type": "string",
@@ -6133,21 +6484,134 @@
             "format": "int32",
             "nullable": true
           },
+          "durationMinutes": {
+            "type": "integer",
+            "description": "مدة الجلسة بالدقايق.",
+            "format": "int32"
+          },
           "distanceKm": {
             "type": "number",
-            "description": "المسافة بالكيلومتر.",
+            "description": "المسافة بالكيلومتر (null لو مش مسجلة).",
             "format": "double",
             "nullable": true
           },
           "calories": {
             "type": "integer",
-            "description": "السعرات المحروقة.",
+            "description": "السعرات المحروقة (null لو مش مسجلة).",
+            "format": "int32",
+            "nullable": true
+          },
+          "performedAt": {
+            "type": "string",
+            "description": "وقت الجلسة UTC بصيغة ISO 8601 (مثال: 2026-12-12T07:30:00Z).",
+            "format": "date-time"
+          },
+          "date": {
+            "type": "string",
+            "description": "تاريخ الجلسة بتوقيت مصر \"yyyy-MM-dd\" (للعرض والتجميع).",
+            "nullable": true
+          },
+          "time": {
+            "type": "string",
+            "description": "وقت الجلسة بتوقيت مصر \"HH:mm\" (للعرض).",
+            "nullable": true
+          }
+        },
+        "additionalProperties": false,
+        "description": "جلسة كارديو واحدة (رد POST /api/Cardio و PUT /api/Cardio/{id} و DELETE /api/Cardio/{id}\r\nوعنصر في GET /api/Cardio)."
+      },
+      "CardioSessionDtoApiResponse": {
+        "type": "object",
+        "properties": {
+          "succeeded": {
+            "type": "boolean"
+          },
+          "message": {
+            "type": "string",
+            "nullable": true
+          },
+          "error": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "nullable": true
+          },
+          "data": {
+            "$ref": "#/components/schemas/CardioSessionDto"
+          }
+        },
+        "additionalProperties": false
+      },
+      "CardioSessionDtoListApiResponse": {
+        "type": "object",
+        "properties": {
+          "succeeded": {
+            "type": "boolean"
+          },
+          "message": {
+            "type": "string",
+            "nullable": true
+          },
+          "error": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "nullable": true
+          },
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CardioSessionDto"
+            },
+            "nullable": true
+          }
+        },
+        "additionalProperties": false
+      },
+      "CardioTodayDto": {
+        "type": "object",
+        "properties": {
+          "isDone": {
+            "type": "boolean"
+          },
+          "sessionCount": {
+            "type": "integer",
+            "description": "عدد جلسات النهاردة.",
+            "format": "int32"
+          },
+          "durationMinutes": {
+            "type": "integer",
+            "format": "int32",
+            "nullable": true
+          },
+          "activityType": {
+            "type": "string",
+            "description": "نوع النشاط: indoor أو outdoor أو bodyweight.\r\nnull لو النهاردة فيه أكتر من نوع (أو مفيش جلسات) - التفاصيل في GET /api/Cardio.",
+            "nullable": true
+          },
+          "activityTypeId": {
+            "type": "integer",
+            "description": "رقم نوع النشاط: 1 = indoor، 2 = outdoor، 3 = bodyweight.",
+            "format": "int32",
+            "nullable": true
+          },
+          "distanceKm": {
+            "type": "number",
+            "description": "مجموع المسافة بالكيلومتر (null لو مفيش جلسة فيها مسافة).",
+            "format": "double",
+            "nullable": true
+          },
+          "calories": {
+            "type": "integer",
+            "description": "مجموع السعرات المحروقة (null لو مفيش جلسة فيها سعرات).",
             "format": "int32",
             "nullable": true
           }
         },
         "additionalProperties": false,
-        "description": "حالة كارديو النهاردة."
+        "description": "حالة كارديو النهاردة (إجمالي اليوم من كل جلساته)."
       },
       "CardioTodayDtoApiResponse": {
         "type": "object",
@@ -6234,6 +6698,52 @@
           }
         },
         "additionalProperties": false
+      },
+      "CreateCardioSessionDto": {
+        "required": [
+          "activityType",
+          "durationMinutes",
+          "performedAt"
+        ],
+        "type": "object",
+        "properties": {
+          "activityType": {
+            "minLength": 1,
+            "pattern": "^(?i)(indoor|outdoor|bodyweight|1|2|3)$",
+            "type": "string",
+            "description": "نوع النشاط: indoor أو outdoor أو bodyweight (وبيقبل 1 أو 2 أو 3).\r\n1 = indoor، 2 = outdoor، 3 = bodyweight."
+          },
+          "durationMinutes": {
+            "maximum": 600,
+            "minimum": 1,
+            "type": "integer",
+            "description": "مدة الجلسة بالدقايق (1 إلى 600).",
+            "format": "int32"
+          },
+          "distanceKm": {
+            "maximum": 500,
+            "minimum": 0,
+            "type": "number",
+            "description": "المسافة بالكيلومتر (اختياري، 0 إلى 500).",
+            "format": "double",
+            "nullable": true
+          },
+          "calories": {
+            "maximum": 20000,
+            "minimum": 0,
+            "type": "integer",
+            "description": "السعرات المحروقة (اختياري، 0 إلى 20000).",
+            "format": "int32",
+            "nullable": true
+          },
+          "performedAt": {
+            "type": "string",
+            "description": "وقت الجلسة بصيغة ISO 8601 UTC (مثال: 2026-12-12T07:30:00Z). مطلوب، ومينفعش يكون في المستقبل.",
+            "format": "date-time"
+          }
+        },
+        "additionalProperties": false,
+        "description": "بودي POST /api/Cardio و PUT /api/Cardio/{id} (تسجيل أو تعديل جلسة كارديو واحدة).\r\nالتعديل بيستبدل الجلسة بالكامل: أي حقل اختياري مبعوت null بيتشال من الجلسة."
       },
       "DashboardDto": {
         "type": "object",

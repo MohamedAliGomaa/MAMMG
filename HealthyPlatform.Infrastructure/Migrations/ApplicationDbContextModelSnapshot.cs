@@ -86,6 +86,9 @@ namespace HealthyPlatform.Infrastructure.Migrations
                     b.Property<int>("DurationMinutes")
                         .HasColumnType("int");
 
+                    b.Property<DateTime>("PerformedAt")
+                        .HasColumnType("datetime2");
+
                     b.Property<string>("UserId")
                         .IsRequired()
                         .HasMaxLength(450)
@@ -93,8 +96,9 @@ namespace HealthyPlatform.Infrastructure.Migrations
 
                     b.HasKey("Id");
 
-                    b.HasIndex("UserId", "Date")
-                        .IsUnique();
+                    b.HasIndex("UserId", "Date");
+
+                    b.HasIndex("UserId", "PerformedAt");
 
                     b.ToTable("CardioLogs");
                 });

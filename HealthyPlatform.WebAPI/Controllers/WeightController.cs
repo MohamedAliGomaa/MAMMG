@@ -1,8 +1,11 @@
-﻿using HealthyPlatform.Application.DTOs.Nutrition.Weight;
+using HealthyPlatform.Application.Common;
+using HealthyPlatform.Application.DTOs.Nutrition.Weight;
 using HealthyPlatform.Application.Interfaces;
 
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using System;
+using System.Collections.Generic;
 using System.Security.Claims;
 
 namespace HealthyPlatform.API.Controllers
@@ -19,9 +22,12 @@ namespace HealthyPlatform.API.Controllers
             _weightService = weightService;
         }
 
-        // POST /api/weight
+        /// <summary>تسجيل وزن جديد (وبيعيد حساب أهداف المياه والسعرات).</summary>
         [HttpPost]
-        public async Task<IActionResult> LogWeight(LogWeightDto dto)
+        [ProducesResponseType(typeof(ApiResponse<WeightResultDto>), StatusCodes.Status200OK)]
+        [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status400BadRequest)]
+        [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+        public async Task<IActionResult> LogWeight([FromBody] LogWeightDto dto)
         {
             var userId = User.FindFirstValue(ClaimTypes.NameIdentifier);
             if (userId == null) return Unauthorized();
@@ -32,15 +38,51 @@ namespace HealthyPlatform.API.Controllers
             return Ok(result);
         }
 
-        // GET /api/weight?from=&to=
-        // سجلات الوزن في الفترة (الطرفين اختياريين) عشان شاشة تطور الوزن
+        /// <summary>
+        /// سجلات الوزن في الفترة (from و to اختياريين): [{id, weightKg, recordedAt}].
+        /// </summary>
         [HttpGet]
+        [ProducesResponseType(typeof(ApiResponse<List<WeightLogDto>>), StatusCodes.Status200OK)]
+        [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status400BadRequest)]
+        [ProducesResponseType(StatusCodes.Status401Unauthorized)]
         public async Task<IActionResult> GetRange([FromQuery] DateTime? from, [FromQuery] DateTime? to)
         {
             var userId = User.FindFirstValue(ClaimTypes.NameIdentifier);
             if (userId == null) return Unauthorized();
 
             var result = await _weightService.GetRangeAsync(userId, from, to);
+
+            if (!result.Succeeded) return BadRequest(result);
+            return Ok(result);
+        }
+
+        /// <summary>تعديل سجل وزن موجود.</summary>
+        [HttpPut("{id}")]
+        [ProducesResponseType(typeof(ApiResponse<WeightLogDto>), StatusCodes.Status200OK)]
+        [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status400BadRequest)]
+        [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+        public async Task<IActionResult> Update(int id, [FromBody] UpdateWeightLogDto dto)
+        {
+            var userId = User.FindFirstValue(ClaimTypes.NameIdentifier);
+            if (userId == null) return Unauthorized();
+
+            var result = await _weightService.UpdateAsync(userId, id, dto);
+
+            if (!result.Succeeded) return BadRequest(result);
+            return Ok(result);
+        }
+
+        /// <summary>حذف سجل وزن.</summary>
+        [HttpDelete("{id}")]
+        [ProducesResponseType(typeof(ApiResponse<bool>), StatusCodes.Status200OK)]
+        [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status400BadRequest)]
+        [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+        public async Task<IActionResult> Delete(int id)
+        {
+            var userId = User.FindFirstValue(ClaimTypes.NameIdentifier);
+            if (userId == null) return Unauthorized();
+
+            var result = await _weightService.DeleteAsync(userId, id);
 
             if (!result.Succeeded) return BadRequest(result);
             return Ok(result);

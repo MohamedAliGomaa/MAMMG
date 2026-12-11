@@ -1,8 +1,9 @@
-﻿using Google.Apis.Auth;
+using Google.Apis.Auth;
 using HealthyPlatform.Application.Common;
 using HealthyPlatform.Application.DTOs.Auth;
 using HealthyPlatform.Application.Interfaces;
 using HealthyPlatform.Domain.Entities;
+using HealthyPlatform.Domain.Entities.Auth;
 using HealthyPlatform.Infrastructure.Identity;
 using HealthyPlatform.Infrastructure.Persistence;
 using Microsoft.AspNetCore.Authentication;
@@ -16,6 +17,7 @@ using System.Data;
 using System.IdentityModel.Tokens.Jwt;
 using System.Linq;
 using System.Security.Claims;
+using System.Security.Cryptography;
 using System.Text;
 using System.Threading.Tasks;
 
@@ -219,9 +221,13 @@ namespace HealthyPlatform.Infrastructure.Services
             // إنشاء JWT
             var token = await GenerateJwtTokenAsync(user);
 
+            var refreshToken = await IssueRefreshTokenAsync(user.Id);
+
             var response = new AuthResponseDto
             {
                 Token = token,
+                RefreshToken = refreshToken.Token,
+                RefreshTokenExpiresAt = refreshToken.ExpiresAt,
                 UserId = user.Id,
                 UserName = user.FulllName,
                 Email = user.Email!,
@@ -248,10 +254,13 @@ namespace HealthyPlatform.Infrastructure.Services
             var role = roles.FirstOrDefault() ?? "User";
 
             var token = await GenerateJwtTokenAsync(user);
+            var refreshToken = await IssueRefreshTokenAsync(user.Id);
 
             var response = new AuthResponseDto
             {
                 Token = token,
+                RefreshToken = refreshToken.Token,
+                RefreshTokenExpiresAt = refreshToken.ExpiresAt,
                 UserId = user.Id,
                 UserName = user.FulllName ,
                 Email = user.Email!,
@@ -455,9 +464,13 @@ namespace HealthyPlatform.Infrastructure.Services
                 // إنشاء JWT الخاص بتطبيقنا
                 var token = await GenerateJwtTokenAsync(user);
 
+                var refreshToken = await IssueRefreshTokenAsync(user.Id);
+
                 var response = new AuthResponseDto
                 {
                     Token = token,
+                    RefreshToken = refreshToken.Token,
+                    RefreshTokenExpiresAt = refreshToken.ExpiresAt,
                     UserId = user.Id,
                     UserName = user.FulllName,
                     Email = user.Email!,
@@ -505,6 +518,223 @@ namespace HealthyPlatform.Infrastructure.Services
                     "فشل تغيير كلمة السر");
 
             return ApiResponse<string>.Success("تم تغيير كلمة السر بنجاح");
+        }
+        #endregion
+
+        #region ResendRegistrationOtpAsync
+        // إعادة إرسال كود التحقق للتسجيل المؤقت (6 أرقام، صلاحية 10 دقايق)
+        public async Task<ApiResponse<string>> ResendRegistrationOtpAsync(ResendRegistrationOtpDto dto)
+        {
+            var email = dto.Email.Trim().ToLower();
+
+            var pending = await _context.PendingRegistrations
+                .FirstOrDefaultAsync(p => p.Email == email);
+
+            if (pending == null)
+            {
+                return ApiResponse<string>.Failure(
+                    "لا يوجد طلب تسجيل بهذا البريد الإلكتروني، ابدأ التسجيل من جديد"
+                );
+            }
+
+            var otp = Random.Shared.Next(100000, 1000000).ToString();
+            pending.Otp = otp;
+            pending.OtpExpiry = DateTime.UtcNow.AddMinutes(10);
+
+            await _context.SaveChangesAsync();
+
+            try
+            {
+                var htmlBody = $@"
+            <h3>مرحباً بك في Healthy Life</h3>
+            <p>كود تأكيد البريد الإلكتروني الخاص بك:</p>
+            <h2 style='color:green;'>{otp}</h2>
+            <p>الكود صالح لمدة 10 دقائق.</p>";
+
+                await _emailService.SendEmailAsync(
+                    email,
+                    "تأكيد البريد الإلكتروني - Healthy Life",
+                    htmlBody
+                );
+
+                return ApiResponse<string>.Success("تم إرسال كود تحقق جديد إلى بريدك الإلكتروني");
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine($"Email sending failed: {ex.Message}");
+
+                pending.Otp = string.Empty;
+                pending.OtpExpiry = DateTime.UtcNow;
+                await _context.SaveChangesAsync();
+
+                return ApiResponse<string>.Failure(
+                    "تعذر إرسال كود التحقق. راجع البريد الإلكتروني وحاول مرة أخرى."
+                );
+            }
+        }
+        #endregion
+
+        #region RefreshAsync
+        // تجديد توكن الوصول: بنقرا توكن التجديد من الداتابيز (بالـ hash)، وبنلغيه ونطلع واحد جديد
+        public async Task<ApiResponse<RefreshTokenResponseDto>> RefreshAsync(RefreshTokenRequestDto dto)
+        {
+            if (string.IsNullOrWhiteSpace(dto.RefreshToken))
+                return ApiResponse<RefreshTokenResponseDto>.Failure("توكن التجديد مطلوب");
+
+            var hash = HashToken(dto.RefreshToken.Trim());
+
+            var stored = await _context.RefreshTokens
+                .FirstOrDefaultAsync(t => t.TokenHash == hash);
+
+            if (stored == null || stored.RevokedAt != null || stored.ExpiresAt <= DateTime.UtcNow)
+                return ApiResponse<RefreshTokenResponseDto>.Failure("توكن التجديد غير صالح أو انتهت صلاحيته");
+
+            var user = await _userManager.FindByIdAsync(stored.UserId);
+            if (user == null)
+                return ApiResponse<RefreshTokenResponseDto>.Failure("توكن التجديد غير صالح أو انتهت صلاحيته");
+
+            var accessToken = await GenerateJwtTokenAsync(user);
+
+            // تدوير التوكن: القديم بيتلغي والجديد بيتسجل في نفس الحفظة
+            var newToken = GenerateRefreshTokenValue();
+            var expiresAt = DateTime.UtcNow.AddDays(RefreshTokenLifetimeDays);
+
+            stored.RevokedAt = DateTime.UtcNow;
+            stored.ReplacedByTokenHash = HashToken(newToken);
+
+            _context.RefreshTokens.Add(new RefreshToken
+            {
+                UserId = user.Id,
+                TokenHash = HashToken(newToken),
+                ExpiresAt = expiresAt,
+                CreatedAt = DateTime.UtcNow
+            });
+
+            await _context.SaveChangesAsync();
+
+            return ApiResponse<RefreshTokenResponseDto>.Success(new RefreshTokenResponseDto
+            {
+                AccessToken = accessToken,
+                RefreshToken = newToken,
+                RefreshTokenExpiresAt = expiresAt
+            }, "تم تجديد التوكن بنجاح");
+        }
+        #endregion
+
+        #region LogoutAsync
+        // تسجيل الخروج: بنلغي توكن التجديد اللي اتبعت (لو بتاع المستخدم ده)
+        public async Task<ApiResponse<bool>> LogoutAsync(string userId, LogoutRequestDto dto)
+        {
+            if (!string.IsNullOrWhiteSpace(dto.RefreshToken))
+            {
+                var hash = HashToken(dto.RefreshToken.Trim());
+
+                var stored = await _context.RefreshTokens
+                    .FirstOrDefaultAsync(t => t.TokenHash == hash && t.UserId == userId);
+
+                if (stored != null && stored.RevokedAt == null)
+                {
+                    stored.RevokedAt = DateTime.UtcNow;
+                    await _context.SaveChangesAsync();
+                }
+            }
+
+            // الرد واحد سواء التوكن موجود أو لأ: تسجيل الخروج مش بيكشف حاجة
+            return ApiResponse<bool>.Success(true, "تم تسجيل الخروج بنجاح");
+        }
+        #endregion
+
+        #region DeleteAccountAsync
+        // حذف الحساب: بنتأكد من كلمة السر، وبعدين بنمسح بيانات المستخدم كلها وبعده الحساب نفسه
+        public async Task<ApiResponse<bool>> DeleteAccountAsync(string userId, DeleteAccountDto dto)
+        {
+            var user = await _userManager.FindByIdAsync(userId);
+            if (user == null)
+                return ApiResponse<bool>.Failure("المستخدم غير موجود");
+
+            var passwordOk = await _userManager.CheckPasswordAsync(user, dto.Password);
+            if (!passwordOk)
+                return ApiResponse<bool>.Failure("كلمة السر غير صحيحة");
+
+            // 1. بيانات الصحة والملف الشخصي والتوكنات
+            _context.WaterLogs.RemoveRange(_context.WaterLogs.Where(w => w.UserId == userId));
+            _context.SleepLogs.RemoveRange(_context.SleepLogs.Where(s => s.UserId == userId));
+            _context.CardioLogs.RemoveRange(_context.CardioLogs.Where(c => c.UserId == userId));
+            _context.WeightLogs.RemoveRange(_context.WeightLogs.Where(w => w.UserId == userId));
+            _context.MealLogs.RemoveRange(_context.MealLogs.Where(m => m.UserId == userId));
+            _context.FoodLogEntries.RemoveRange(_context.FoodLogEntries.Where(f => f.UserId == userId));
+            _context.Notifications.RemoveRange(_context.Notifications.Where(n => n.UserId == userId));
+            _context.BloodPressureLogs.RemoveRange(_context.BloodPressureLogs.Where(b => b.UserId == userId));
+            _context.BloodSugarLogs.RemoveRange(_context.BloodSugarLogs.Where(b => b.UserId == userId));
+            _context.MedicalHistories.RemoveRange(_context.MedicalHistories.Where(m => m.UserId == userId));
+            _context.Medications.RemoveRange(_context.Medications.Where(m => m.UserId == userId));
+            _context.UserProfiles.RemoveRange(_context.UserProfiles.Where(p => p.UserId == userId));
+            _context.RefreshTokens.RemoveRange(_context.RefreshTokens.Where(t => t.UserId == userId));
+
+            // خطط الوجبات وأصنافها (الأصناف بتتمسح مع الخطة بالـ Cascade)
+            var plans = await _context.MealPlans
+                .Where(p => p.UserId == userId)
+                .ToListAsync();
+            _context.MealPlans.RemoveRange(plans);
+
+            // طلبات التسجيل المؤقتة بنفس الإيميل
+            if (!string.IsNullOrWhiteSpace(user.Email))
+            {
+                var email = user.Email.Trim().ToLower();
+                _context.PendingRegistrations.RemoveRange(
+                    _context.PendingRegistrations.Where(p => p.Email == email));
+            }
+
+            await _context.SaveChangesAsync();
+
+            // 2. الحساب نفسه
+            var result = await _userManager.DeleteAsync(user);
+            if (!result.Succeeded)
+            {
+                return ApiResponse<bool>.Failure(
+                    result.Errors.Select(e => e.Description).ToList(),
+                    "تعذر حذف الحساب");
+            }
+
+            return ApiResponse<bool>.Success(true, "تم حذف الحساب بنجاح");
+        }
+        #endregion
+
+        #region Refresh token helpers
+        // مدة صلاحية توكن التجديد بالأيام
+        private const int RefreshTokenLifetimeDays = 30;
+
+        // توكن عشوائي آمن (48 بايت ← نص base64url)
+        private static string GenerateRefreshTokenValue()
+        {
+            var bytes = RandomNumberGenerator.GetBytes(48);
+            return Convert.ToBase64String(bytes)
+                .Replace("+", "-")
+                .Replace("/", "_")
+                .TrimEnd('=');
+        }
+
+        // بنخزن SHA-256 للتوكن (hex) مش التوكن نفسه
+        private static string HashToken(string token) =>
+            Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(token)));
+
+        // بتعمل توكن تجديد جديد للمستخدم وبتحفظه
+        private async Task<(string Token, DateTime ExpiresAt)> IssueRefreshTokenAsync(string userId)
+        {
+            var token = GenerateRefreshTokenValue();
+            var expiresAt = DateTime.UtcNow.AddDays(RefreshTokenLifetimeDays);
+
+            _context.RefreshTokens.Add(new RefreshToken
+            {
+                UserId = userId,
+                TokenHash = HashToken(token),
+                ExpiresAt = expiresAt,
+                CreatedAt = DateTime.UtcNow
+            });
+
+            await _context.SaveChangesAsync();
+
+            return (token, expiresAt);
         }
         #endregion
     }

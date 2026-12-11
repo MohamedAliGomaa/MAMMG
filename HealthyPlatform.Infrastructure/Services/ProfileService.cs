@@ -1,4 +1,4 @@
-﻿
+
 using HealthyPlatform.Application.Common;
 using HealthyPlatform.Application.DTOs.Profile;
 using HealthyPlatform.Application.Interfaces;
@@ -105,10 +105,20 @@ namespace HealthyPlatform.Infrastructure.Services
         #region MapToDto
         private static UserProfileDto MapToDto(ApplicationUser user, UserProfile profile)
         {
+            // الاسم متخزن كامل، فبنقسمه: أول كلمة اسمها الأول، والباقي اسم العائلة
+            var fullName = (user.FulllName ?? string.Empty).Trim();
+            var spaceIndex = fullName.IndexOf(' ');
+            var firstName = spaceIndex > 0 ? fullName[..spaceIndex] : fullName;
+            var lastName = spaceIndex > 0 ? fullName[(spaceIndex + 1)..].Trim() : string.Empty;
+
             return new UserProfileDto
             {
-                FullName = user.FulllName,
+                FullName = fullName,
+                FirstName = firstName,
+                LastName = lastName,
                 Email = user.Email!,
+                PhoneNumber = user.PhoneNumber,
+                DateOfBirth = profile.BirthDate,
                 ImageUrl = profile.ImageUrl,
                 BirthDate = profile.BirthDate,
                 Age = HealthCalculator.CalculateAge(profile.BirthDate),

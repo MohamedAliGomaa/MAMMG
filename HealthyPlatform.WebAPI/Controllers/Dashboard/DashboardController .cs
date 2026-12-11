@@ -1,4 +1,6 @@
-﻿using HealthyPlatform.Application.Interfaces.Dashboard;
+using HealthyPlatform.Application.Interfaces.Dashboard;
+using HealthyPlatform.Application.Common;
+using HealthyPlatform.Application.DTOs.Dashboard;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
@@ -20,6 +22,9 @@ namespace HealthyPlatform.WebAPI.Controllers.Dashboard
 
         // GET /api/dashboard
         // بيرجع الداشبورد كلها في رد واحد
+        [ProducesResponseType(typeof(ApiResponse<DashboardDto>), StatusCodes.Status200OK)]
+        [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status400BadRequest)]
+        [ProducesResponseType(StatusCodes.Status401Unauthorized)]
         [HttpGet]
         public async Task<IActionResult> GetDashboard()
         {

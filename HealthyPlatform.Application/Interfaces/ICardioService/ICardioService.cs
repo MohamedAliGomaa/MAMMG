@@ -1,9 +1,7 @@
-﻿using HealthyPlatform.Application.Common;
+using HealthyPlatform.Application.Common;
 using HealthyPlatform.Application.DTOs.Cardio;
 using System;
 using System.Collections.Generic;
-using System.Linq;
-using System.Text;
 using System.Threading.Tasks;
 
 namespace HealthyPlatform.Application.Interfaces.ICardioService
@@ -14,7 +12,7 @@ namespace HealthyPlatform.Application.Interfaces.ICardioService
         // حالة الكارديو النهاردة (Done ولا لأ والمدة)
         Task<ApiResponse<CardioTodayDto>> GetTodayAsync(string userId);
 
-        // تعليم Done: بينشئ جل سة النهاردة أو بيعدّل مدتها لو موجودة، وبيرجع الحالة المحدّثة
+        // تعليم Done: بينشئ جلسة النهاردة أو بيعدّل مدتها لو موجودة، وبيرجع الحالة المحدّثة
         Task<ApiResponse<CardioTodayDto>> SaveTodayAsync(string userId, LogCardioDto dto);
 
         // شيل علامة Done: بيمسح جلسة النهاردة، وبيرجع الحالة المحدّثة
@@ -23,5 +21,7 @@ namespace HealthyPlatform.Application.Interfaces.ICardioService
         // إحصائيات آخر 7 أيام (عمود الكارديو في Weekly Activity وCardio total)
         Task<ApiResponse<CardioWeeklyDto>> GetWeeklyAsync(string userId);
 
+        // سجل الجلسات في فترة (from و to اختياريين) - من الأقدم للأحدث
+        Task<ApiResponse<List<CardioHistoryDto>>> GetHistoryAsync(string userId, DateTime? from, DateTime? to);
     }
 }

@@ -1,4 +1,4 @@
-﻿using HealthyPlatform.Domain.Enums;
+using HealthyPlatform.Domain.Enums;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -28,6 +28,10 @@ namespace HealthyPlatform.Domain.Entities.Sleep
 
         // جودة النوم: Poor أو Average أو Good أو Excellent
         public SleepQuality Quality { get; set; }
+
+
+        // ملاحظات المستخدم على النومة (اختياري، بحد أقصى 500 حرف)
+        public string? Note { get; set; }
 
 
 

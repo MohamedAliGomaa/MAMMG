@@ -1,6 +1,9 @@
-﻿using HealthyPlatform.Application.Interfaces;
+using HealthyPlatform.Application.DTOs.Nutrition;
+using HealthyPlatform.Application.Interfaces;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
+using System.Collections.Generic;
+using System.Threading.Tasks;
 
 namespace HealthyPlatform.WebAPI.Controllers
 {
@@ -17,10 +20,15 @@ namespace HealthyPlatform.WebAPI.Controllers
         }
 
         #region Search
+        /// <summary>
+        /// بحث في جدول الأكلات. بيرجع قايمة [{id, name, nameAr, category, caloriesPer100g, ...}].
+        /// لو lang=ar بيرجع الاسم العربي في name (لو موجود) وبيبحث فيه كمان.
+        /// </summary>
         [HttpGet("foods")]
-        public async Task<IActionResult> SearchFoods([FromQuery] string? query, [FromQuery] string? category)
+        [ProducesResponseType(typeof(IEnumerable<FoodItemDto>), StatusCodes.Status200OK)]
+        public async Task<IActionResult> SearchFoods([FromQuery] string? query, [FromQuery] string? category, [FromQuery] string? lang)
         {
-            var foods = await _foodSearchService.SearchFoodsAsync(query ?? "", category);
+            var foods = await _foodSearchService.SearchFoodsAsync(query ?? "", category, lang);
             return Ok(foods);
         }
         #endregion

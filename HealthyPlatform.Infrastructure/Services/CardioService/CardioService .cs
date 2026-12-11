@@ -1,14 +1,14 @@
-﻿using HealthyPlatform.Application.Common;
+using HealthyPlatform.Application.Common;
 using HealthyPlatform.Application.DTOs.Cardio;
 using HealthyPlatform.Application.Interfaces.ICardioService;
 using HealthyPlatform.Domain.Entities.CardioLog;
+using HealthyPlatform.Domain.Enums;
 using HealthyPlatform.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
-using System.Text;
 using System.Threading.Tasks;
 
 namespace HealthyPlatform.Infrastructure.Services.CardioService
@@ -33,10 +33,11 @@ namespace HealthyPlatform.Infrastructure.Services.CardioService
         #endregion
 
         #region SaveTodayAsync 
-         
+
         public async Task<ApiResponse<CardioTodayDto>> SaveTodayAsync(string userId , LogCardioDto dto)
         {
             var minutes = dto.DurationMinutes!.Value;
+            var activityType = ParseActivityType(dto.ActivityType);
 
             var session = await FindTodaySessionAsync(userId);
             var isNew = session  == null;
@@ -44,6 +45,9 @@ namespace HealthyPlatform.Infrastructure.Services.CardioService
             if (session != null)
             {
                 session.DurationMinutes = minutes;
+                session.ActivityType = activityType ?? session.ActivityType;
+                session.DistanceKm = dto.DistanceKm ?? session.DistanceKm;
+                session.Calories = dto.Calories ?? session.Calories;
             }
 
             else
@@ -52,7 +56,10 @@ namespace HealthyPlatform.Infrastructure.Services.CardioService
                 {
                     UserId = userId,    
                     Date = EgyptTime.TodayLocal(),
-                    DurationMinutes=minutes
+                    DurationMinutes=minutes,
+                    ActivityType = activityType,
+                    DistanceKm = dto.DistanceKm,
+                    Calories = dto.Calories
                 };
                 _context.CardioLogs.Add(session);  
             }
@@ -71,7 +78,11 @@ namespace HealthyPlatform.Infrastructure.Services.CardioService
                 var existing = await FindTodaySessionAsync(userId);
                 if (existing == null) throw;
 
-                existing.DurationMinutes = minutes; 
+                existing.DurationMinutes = minutes;
+                existing.ActivityType = activityType ?? existing.ActivityType;
+                existing.DistanceKm = dto.DistanceKm ?? existing.DistanceKm;
+                existing.Calories = dto.Calories ?? existing.Calories;
+
                 await _context.SaveChangesAsync();
                 session = existing;
 
@@ -143,6 +154,47 @@ namespace HealthyPlatform.Infrastructure.Services.CardioService
         }
         #endregion
 
+        #region GetHistoryAsync
+        // سجل الجلسات في فترة (from و to اختياريين)، من الأقدم للأحدث
+        public async Task<ApiResponse<List<CardioHistoryDto>>> GetHistoryAsync(string userId, DateTime? from, DateTime? to)
+        {
+            var query = _context.CardioLogs.Where(c => c.UserId == userId);
+
+            if (from.HasValue)
+            {
+                var start = from.Value.Date;
+                query = query.Where(c => c.Date >= start);
+            }
+
+            if (to.HasValue)
+            {
+                var end = to.Value.Date;
+                query = query.Where(c => c.Date <= end);
+            }
+
+            // بنجيب السجلات الأول، وبعدين نحوّلها في الميموري
+            // (تنسيق التاريخ جوه استعلام الداتابيز مش بيتترجم لـ SQL)
+            var logs = await query
+                .OrderBy(c => c.Date)
+                .ToListAsync();
+
+            var sessions = logs.Select(c => new CardioHistoryDto
+            {
+                Id = c.Id,
+                Date = c.Date.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
+                DurationMinutes = c.DurationMinutes,
+                ActivityTypeId = c.ActivityType == null ? (int?)null : (int)c.ActivityType.Value,
+                ActivityType = c.ActivityType == null
+                    ? null
+                    : c.ActivityType.Value.ToString().ToLowerInvariant(),
+                DistanceKm = c.DistanceKm,
+                Calories = c.Calories
+            }).ToList();
+
+            return ApiResponse<List<CardioHistoryDto>>.Success(sessions);
+        }
+        #endregion
+
 
 
         #region Helpers 
@@ -155,11 +207,28 @@ namespace HealthyPlatform.Infrastructure.Services.CardioService
             return _context.CardioLogs.FirstOrDefaultAsync(c => c.UserId == userId && c.Date == today);
         }
 
+        // indoor / outdoor / bodyweight (أو 1 / 2 / 3) ← قيمة الـ enum، وأي حاجة تانية بتتجاهل
+        private static CardioActivityType? ParseActivityType(string? value)
+        {
+            if (string.IsNullOrWhiteSpace(value)) return null;
+
+            return value.Trim().ToLowerInvariant() switch
+            {
+                "indoor" or "1" => CardioActivityType.Indoor,
+                "outdoor" or "2" => CardioActivityType.Outdoor,
+                "bodyweight" or "3" => CardioActivityType.Bodyweight,
+                _ => null
+            };
+        }
 
         private static CardioTodayDto MapToTodayDto(CardioLog? session) => new()
         {
             IsDone = session != null,
-            DurationMinutes = session?.DurationMinutes
+            DurationMinutes = session?.DurationMinutes,
+            ActivityType = session?.ActivityType?.ToString().ToLowerInvariant(),
+            ActivityTypeId = session?.ActivityType == null ? null : (int)session.ActivityType.Value,
+            DistanceKm = session?.DistanceKm,
+            Calories = session?.Calories
         };
 
         #endregion

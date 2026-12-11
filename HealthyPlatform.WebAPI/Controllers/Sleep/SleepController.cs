@@ -1,9 +1,10 @@
-﻿using HealthyPlatform.Application.Common;
+using HealthyPlatform.Application.Common;
 using HealthyPlatform.Application.DTOs.Sleep;
 using HealthyPlatform.Application.Interfaces.ISleep;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
+using System.Collections.Generic;
 using System.Security.Claims;
 
 namespace HealthyPlatform.WebAPI.Controllers.Sleep
@@ -21,9 +22,11 @@ namespace HealthyPlatform.WebAPI.Controllers.Sleep
         }
 
         #region GetSummary
-        // GET /api/sleep/summary
-        // بيرجع الكروت التلاتة وSleep Goal Progress
+        /// <summary>ملخص النوم: متوسط المدة، الهدف بالدقايق (goalMinutes)، عدد السجلات والنسبة.</summary>
         [HttpGet("summary")]
+        [ProducesResponseType(typeof(ApiResponse<SleepSummaryDto>), StatusCodes.Status200OK)]
+        [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status400BadRequest)]
+        [ProducesResponseType(StatusCodes.Status401Unauthorized)]
         public async Task<IActionResult> GetSummary()
         {
             var userId = User.FindFirstValue(ClaimTypes.NameIdentifier);
@@ -39,9 +42,13 @@ namespace HealthyPlatform.WebAPI.Controllers.Sleep
         #endregion
 
         #region PostLogSleep
-        // POST /api/sleep
-        // بيحفظ سجل نوم جديد (فورم Log Your Sleep) ويرجع السجل بالمدة اللي السيرفر حسبها
+        /// <summary>
+        /// حفظ سجل نوم جديد (مع ملاحظات اختيارية). بيرجع السجل اللي اتسجل برقمه والمدة اللي السيرفر حسبها.
+        /// </summary>
         [HttpPost]
+        [ProducesResponseType(typeof(ApiResponse<SleepLogDto>), StatusCodes.Status200OK)]
+        [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status400BadRequest)]
+        [ProducesResponseType(StatusCodes.Status401Unauthorized)]
         public async Task<IActionResult> LogSleep([FromBody] LogSleepDto dto)
         {
             var userId = User.FindFirstValue(ClaimTypes.NameIdentifier);
@@ -55,12 +62,13 @@ namespace HealthyPlatform.WebAPI.Controllers.Sleep
         #endregion
 
         #region GetWeekly
-        // GET /api/sleep/weekly
-        // بيرجع كارت Your Weekly Sleep: Weekly average والأعمدة السبعة
+        /// <summary>آخر 7 أيام: المتوسط والأعمدة السبعة.</summary>
         [HttpGet("weekly")]
+        [ProducesResponseType(typeof(ApiResponse<SleepWeeklyDto>), StatusCodes.Status200OK)]
+        [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status400BadRequest)]
+        [ProducesResponseType(StatusCodes.Status401Unauthorized)]
         public async Task<IActionResult> GetWeekly()
         {
-            // رقم المستخدم من الـ Token (مش من الفرونت، عشان محدش يتلاعب)
             var userId = User.FindFirstValue(ClaimTypes.NameIdentifier);
             if (userId == null) return Unauthorized();
 
@@ -73,9 +81,13 @@ namespace HealthyPlatform.WebAPI.Controllers.Sleep
         #endregion
 
         #region GetAll
-        // GET /api/sleep
-        // بيرجع كل سجلات المستخدم لجدول Sleep History، الأحدث الأول
+        /// <summary>
+        /// كل سجلات النوم (الأحدث الأول): id, sleepDate, bedtime, wakeTime, quality, note, durationMinutes.
+        /// </summary>
         [HttpGet]
+        [ProducesResponseType(typeof(ApiResponse<List<SleepLogDto>>), StatusCodes.Status200OK)]
+        [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status400BadRequest)]
+        [ProducesResponseType(StatusCodes.Status401Unauthorized)]
         public async Task<IActionResult> GetAll()
         {
             var userId = User.FindFirstValue(ClaimTypes.NameIdentifier);
@@ -89,9 +101,11 @@ namespace HealthyPlatform.WebAPI.Controllers.Sleep
         #endregion
 
         #region UpdateSleep
-        // PUT /api/sleep/{id}
-        // زرار Edit: بيعدّل سجل موجود بنفس حقول الفورم ونفس قواعد الفحص
+        /// <summary>تعديل سجل نوم موجود (نفس حقول الإضافة، بما فيها الملاحظات).</summary>
         [HttpPut("{id}")]
+        [ProducesResponseType(typeof(ApiResponse<SleepLogDto>), StatusCodes.Status200OK)]
+        [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status400BadRequest)]
+        [ProducesResponseType(StatusCodes.Status401Unauthorized)]
         public async Task<IActionResult> UpdateSleep(int id, [FromBody] LogSleepDto dto)
         {
             var userId = User.FindFirstValue(ClaimTypes.NameIdentifier);
@@ -105,9 +119,11 @@ namespace HealthyPlatform.WebAPI.Controllers.Sleep
         #endregion
 
         #region DeleteSleep
-        // DELETE /api/sleep/{id}
-        // زرار Delete: بيحذف سجل المستخدم نفسه
+        /// <summary>حذف سجل نوم.</summary>
         [HttpDelete("{id}")]
+        [ProducesResponseType(typeof(ApiResponse<bool>), StatusCodes.Status200OK)]
+        [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status404NotFound)]
+        [ProducesResponseType(StatusCodes.Status401Unauthorized)]
         public async Task<IActionResult> DeleteSleep(int id)
         {
             var userId = User.FindFirstValue(ClaimTypes.NameIdentifier);
@@ -121,12 +137,13 @@ namespace HealthyPlatform.WebAPI.Controllers.Sleep
         #endregion
 
         #region GetLatest
-        // GET /api/sleep/latest
-        // بيرجع آخر نومة (النهاردة أو امبارح) ونسبتها من الهدف
+        /// <summary>آخر نومة (النهاردة أو امبارح) ونسبتها من الهدف.</summary>
         [HttpGet("latest")]
+        [ProducesResponseType(typeof(ApiResponse<SleepLatestDto>), StatusCodes.Status200OK)]
+        [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status400BadRequest)]
+        [ProducesResponseType(StatusCodes.Status401Unauthorized)]
         public async Task<IActionResult> GetLatest()
         {
-            // رقم المستخدم من الـ Token (مش من الفرونت، عشان محدش يتلاعب)
             var userId = User.FindFirstValue(ClaimTypes.NameIdentifier);
             if (userId == null) return Unauthorized();
 

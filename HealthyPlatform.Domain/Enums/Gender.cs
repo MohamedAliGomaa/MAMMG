@@ -1,15 +1,12 @@
-﻿using System;
-using System.Collections.Generic;
-using System.Linq;
-using System.Text;
-using System.Threading.Tasks;
-
 namespace HealthyPlatform.Domain.Enums
 {
+    /// <summary>الجنس: 1 = Male، 2 = Female.</summary>
     public enum Gender
     {
-        Male = 1 ,
-        Female = 2
+        /// <summary>1 = Male</summary>
+        Male = 1,
 
+        /// <summary>2 = Female</summary>
+        Female = 2
     }
 }

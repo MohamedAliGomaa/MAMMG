@@ -1,21 +1,24 @@
-﻿using System;
-using System.Collections.Generic;
-using System.Linq;
-using System.Text;
-using System.Threading.Tasks;
-
 namespace HealthyPlatform.Application.DTOs.Cardio
 {
-    // حالة الكارديو النهاردة: بيغذي زرار Done وكروت الداشبورد (Cardio Activity وStay Active)
+    /// <summary>حالة كارديو النهاردة.</summary>
     public class CardioTodayDto
-     {
-        // هل المستخدم علّم Done النهاردة (يعني فيه جلسة اتسجلت)
+    {
+        // هل المستخدم علّم Done النهاردة
         public bool IsDone { get; set; }
 
         // مدة جلسة النهاردة بالدقايق
-        // null لو مفيش جلسة النهاردة: الفرونت يعرض 0 أو فاضي
         public int? DurationMinutes { get; set; }
 
+        /// <summary>نوع النشاط: indoor أو outdoor أو bodyweight (null لو مش مسجل).</summary>
+        public string? ActivityType { get; set; }
 
+        /// <summary>رقم نوع النشاط: 1 = indoor، 2 = outdoor، 3 = bodyweight.</summary>
+        public int? ActivityTypeId { get; set; }
+
+        /// <summary>المسافة بالكيلومتر.</summary>
+        public double? DistanceKm { get; set; }
+
+        /// <summary>السعرات المحروقة.</summary>
+        public int? Calories { get; set; }
     }
 }

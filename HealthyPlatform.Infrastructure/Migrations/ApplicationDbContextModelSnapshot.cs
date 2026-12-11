@@ -22,6 +22,47 @@ namespace HealthyPlatform.Infrastructure.Migrations
 
             SqlServerModelBuilderExtensions.UseIdentityColumns(modelBuilder);
 
+            modelBuilder.Entity("HealthyPlatform.Domain.Entities.Auth.RefreshToken", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateTime>("ExpiresAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("ReplacedByTokenHash")
+                        .HasMaxLength(64)
+                        .HasColumnType("nvarchar(64)");
+
+                    b.Property<DateTime?>("RevokedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("TokenHash")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("nvarchar(64)");
+
+                    b.Property<string>("UserId")
+                        .IsRequired()
+                        .HasMaxLength(450)
+                        .HasColumnType("nvarchar(450)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("TokenHash")
+                        .IsUnique();
+
+                    b.HasIndex("UserId", "ExpiresAt");
+
+                    b.ToTable("RefreshTokens");
+                });
+
             modelBuilder.Entity("HealthyPlatform.Domain.Entities.CardioLog.CardioLog", b =>
                 {
                     b.Property<int>("Id")
@@ -30,8 +71,17 @@ namespace HealthyPlatform.Infrastructure.Migrations
 
                     SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
 
+                    b.Property<int?>("ActivityType")
+                        .HasColumnType("int");
+
+                    b.Property<int?>("Calories")
+                        .HasColumnType("int");
+
                     b.Property<DateTime>("Date")
                         .HasColumnType("date");
+
+                    b.Property<double?>("DistanceKm")
+                        .HasColumnType("float");
 
                     b.Property<int>("DurationMinutes")
                         .HasColumnType("int");
@@ -81,6 +131,10 @@ namespace HealthyPlatform.Infrastructure.Migrations
                         .HasMaxLength(100)
                         .HasColumnType("nvarchar(100)");
 
+                    b.Property<string>("NameAr")
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
                     b.Property<double>("ProteinPer100g")
                         .HasColumnType("float");
 
@@ -99,6 +153,7 @@ namespace HealthyPlatform.Infrastructure.Migrations
                             MaxGrams = 350,
                             MinGrams = 100,
                             Name = "Rice",
+                            NameAr = "أرز",
                             ProteinPer100g = 2.7000000000000002
                         },
                         new
@@ -111,6 +166,7 @@ namespace HealthyPlatform.Infrastructure.Migrations
                             MaxGrams = 300,
                             MinGrams = 100,
                             Name = "Chicken",
+                            NameAr = "فراخ",
                             ProteinPer100g = 31.0
                         },
                         new
@@ -123,6 +179,7 @@ namespace HealthyPlatform.Infrastructure.Migrations
                             MaxGrams = 250,
                             MinGrams = 50,
                             Name = "Eggs",
+                            NameAr = "بيض",
                             ProteinPer100g = 13.0
                         },
                         new
@@ -135,6 +192,7 @@ namespace HealthyPlatform.Infrastructure.Migrations
                             MaxGrams = 150,
                             MinGrams = 30,
                             Name = "Bread",
+                            NameAr = "عيش",
                             ProteinPer100g = 9.0
                         },
                         new
@@ -147,6 +205,7 @@ namespace HealthyPlatform.Infrastructure.Migrations
                             MaxGrams = 400,
                             MinGrams = 100,
                             Name = "Beans",
+                            NameAr = "فول",
                             ProteinPer100g = 7.5999999999999996
                         },
                         new
@@ -159,6 +218,7 @@ namespace HealthyPlatform.Infrastructure.Migrations
                             MaxGrams = 100,
                             MinGrams = 20,
                             Name = "Cheese",
+                            NameAr = "جبنة",
                             ProteinPer100g = 14.0
                         },
                         new
@@ -171,6 +231,7 @@ namespace HealthyPlatform.Infrastructure.Migrations
                             MaxGrams = 400,
                             MinGrams = 100,
                             Name = "Yogurt",
+                            NameAr = "زبادي",
                             ProteinPer100g = 3.5
                         },
                         new
@@ -183,6 +244,7 @@ namespace HealthyPlatform.Infrastructure.Migrations
                             MaxGrams = 100,
                             MinGrams = 30,
                             Name = "Oats",
+                            NameAr = "شوفان",
                             ProteinPer100g = 16.899999999999999
                         },
                         new
@@ -195,6 +257,7 @@ namespace HealthyPlatform.Infrastructure.Migrations
                             MaxGrams = 300,
                             MinGrams = 100,
                             Name = "Fish",
+                            NameAr = "سمك",
                             ProteinPer100g = 22.0
                         },
                         new
@@ -207,6 +270,7 @@ namespace HealthyPlatform.Infrastructure.Migrations
                             MaxGrams = 400,
                             MinGrams = 100,
                             Name = "Potato",
+                            NameAr = "بطاطس",
                             ProteinPer100g = 1.8999999999999999
                         },
                         new
@@ -219,6 +283,7 @@ namespace HealthyPlatform.Infrastructure.Migrations
                             MaxGrams = 400,
                             MinGrams = 100,
                             Name = "Vegetables",
+                            NameAr = "خضار",
                             ProteinPer100g = 1.5
                         },
                         new
@@ -231,6 +296,7 @@ namespace HealthyPlatform.Infrastructure.Migrations
                             MaxGrams = 250,
                             MinGrams = 50,
                             Name = "Bananas",
+                            NameAr = "موز",
                             ProteinPer100g = 1.1000000000000001
                         },
                         new
@@ -243,6 +309,7 @@ namespace HealthyPlatform.Infrastructure.Migrations
                             MaxGrams = 300,
                             MinGrams = 80,
                             Name = "Apple",
+                            NameAr = "تفاح",
                             ProteinPer100g = 0.29999999999999999
                         });
                 });
@@ -307,6 +374,9 @@ namespace HealthyPlatform.Infrastructure.Migrations
 
                     b.Property<DateTime>("Date")
                         .HasColumnType("date");
+
+                    b.Property<DateTime?>("EatenAt")
+                        .HasColumnType("datetime2");
 
                     b.Property<double>("Fat")
                         .HasColumnType("float");
@@ -700,6 +770,10 @@ namespace HealthyPlatform.Infrastructure.Migrations
 
                     b.Property<int>("DurationMinutes")
                         .HasColumnType("int");
+
+                    b.Property<string>("Note")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
 
                     b.Property<int>("Quality")
                         .HasColumnType("int");

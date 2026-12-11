@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text;
@@ -10,6 +10,9 @@ namespace HealthyPlatform.Domain.Entities
     {
         public int Id { get; set; }
         public string Name { get; set; } = string.Empty;
+
+        // الاسم بالعربي (اختياري): بيرجع في البحث لما الفرونت يبعت ?lang=ar
+        public string? NameAr { get; set; }
 
         // نوع الوجبة المناسبة للأكلة: Breakfast, Lunch, Snack, Dinner
         public string Category { get; set; } = string.Empty;

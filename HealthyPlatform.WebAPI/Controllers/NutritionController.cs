@@ -1,7 +1,10 @@
-﻿using HealthyPlatform.Application.DTOs.Nutrition;
+using HealthyPlatform.Application.Common;
+using HealthyPlatform.Application.DTOs.Nutrition;
 using HealthyPlatform.Application.Interfaces;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using System;
+using System.Collections.Generic;
 using System.Security.Claims;
 
 namespace HealthyPlatform.API.Controllers
@@ -18,12 +21,13 @@ namespace HealthyPlatform.API.Controllers
             _nutritionService = nutritionService;
         }
 
-        // POST /api/nutrition/meal-plan/generate
-        // بيستقبل اختيارات الوجبات ويرجع الخطة بالجرامات
+        /// <summary>توليد خطة وجبات من اختيارات المستخدم.</summary>
         [HttpPost("meal-plan/generate")]
+        [ProducesResponseType(typeof(ApiResponse<MealPlanDto>), StatusCodes.Status200OK)]
+        [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status400BadRequest)]
+        [ProducesResponseType(StatusCodes.Status401Unauthorized)]
         public async Task<IActionResult> GenerateMealPlan([FromBody] GenerateMealPlanDto dto)
         {
-            // رقم المستخدم من الـ Token (مش من الفرونت، عشان محدش يتلاعب)
             var userId = User.FindFirstValue(ClaimTypes.NameIdentifier);
             if (userId == null) return Unauthorized();
 
@@ -33,9 +37,11 @@ namespace HealthyPlatform.API.Controllers
             return Ok(result);
         }
 
-        // GET /api/nutrition/meal-plan
-        // بيرجع الخطة النشطة الحالية بملخص السعرات والماكروز
+        /// <summary>الخطة النشطة الحالية بملخص السعرات والماكروز.</summary>
         [HttpGet("meal-plan")]
+        [ProducesResponseType(typeof(ApiResponse<MealPlanDto>), StatusCodes.Status200OK)]
+        [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status404NotFound)]
+        [ProducesResponseType(StatusCodes.Status401Unauthorized)]
         public async Task<IActionResult> GetCurrentMealPlan()
         {
             var userId = User.FindFirstValue(ClaimTypes.NameIdentifier);
@@ -48,9 +54,11 @@ namespace HealthyPlatform.API.Controllers
         }
 
 
-        // PUT /api/nutrition/meal-plan/items/{id}/eaten
-        // بيعلّم صنف إنه اتاكل (أو يلغي العلامة) ويرجع الخطة المحدّثة
+        /// <summary>تعليم صنف في الخطة إنه اتاكل (أو إلغاء العلامة).</summary>
         [HttpPut("meal-plan/items/{id}/eaten")]
+        [ProducesResponseType(typeof(ApiResponse<MealPlanDto>), StatusCodes.Status200OK)]
+        [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status404NotFound)]
+        [ProducesResponseType(StatusCodes.Status401Unauthorized)]
         public async Task<IActionResult> SetItemEaten(int id, [FromBody] SetEatenDto dto)
         {
             var userId = User.FindFirstValue(ClaimTypes.NameIdentifier);
@@ -63,14 +71,13 @@ namespace HealthyPlatform.API.Controllers
         }
 
 
-
-
-        // GET /api/nutrition/weekly
-        // بيرجع سعرات آخر 7 أيام (Weekly Calories) وإجمالي الأسبوع
+        /// <summary>سعرات آخر 7 أيام وإجمالي الأسبوع.</summary>
         [HttpGet("weekly")]
+        [ProducesResponseType(typeof(ApiResponse<NutritionWeeklyDto>), StatusCodes.Status200OK)]
+        [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status400BadRequest)]
+        [ProducesResponseType(StatusCodes.Status401Unauthorized)]
         public async Task<IActionResult> GetWeeklyCalories()
         {
-            // رقم المستخدم من الـ Token (مش من الفرونت، عشان محدش يتلاعب)
             var userId = User.FindFirstValue(ClaimTypes.NameIdentifier);
             if (userId == null) return Unauthorized();
 
@@ -81,12 +88,13 @@ namespace HealthyPlatform.API.Controllers
         }
 
 
-        // GET /api/nutrition/today-summary
-        // بيرجع ملخص أكل النهاردة: السعرات والماكروز وقايمة الأصناف اللي اتاكلت
+        /// <summary>ملخص أكل النهاردة: السعرات والماكروز وقايمة الأصناف.</summary>
         [HttpGet("today-summary")]
+        [ProducesResponseType(typeof(ApiResponse<NutritionTodayDto>), StatusCodes.Status200OK)]
+        [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status400BadRequest)]
+        [ProducesResponseType(StatusCodes.Status401Unauthorized)]
         public async Task<IActionResult> GetTodaySummary()
         {
-            // رقم المستخدم من الـ Token (مش من الفرونت، عشان محدش يتلاعب)
             var userId = User.FindFirstValue(ClaimTypes.NameIdentifier);
             if (userId == null) return Unauthorized();
 
@@ -96,7 +104,59 @@ namespace HealthyPlatform.API.Controllers
             return Ok(result);
         }
 
+
+        /// <summary>
+        /// تسجيل وجبة: {foodId, grams, mealType, eatenAt}. بيرجع السجل اللي اتسجل برقمه.
+        /// لو نفس الصنف في نفس الوجبة ونفس اليوم مسجل قبل كده، بيعمل تحديث للكمية.
+        /// </summary>
+        [HttpPost("entries")]
+        [ProducesResponseType(typeof(ApiResponse<NutritionEntryResultDto>), StatusCodes.Status200OK)]
+        [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status400BadRequest)]
+        [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+        public async Task<IActionResult> LogEntry([FromBody] LogNutritionEntryDto dto)
+        {
+            var userId = User.FindFirstValue(ClaimTypes.NameIdentifier);
+            if (userId == null) return Unauthorized();
+
+            var result = await _nutritionService.LogEntryAsync(userId, dto);
+
+            if (!result.Succeeded) return BadRequest(result);
+            return Ok(result);
+        }
+
+        /// <summary>
+        /// سجلات الأكل في يوم (?date=yyyy-MM-dd)، ولو مش مبعوت بيرجع سجلات النهاردة.
+        /// </summary>
+        [HttpGet("entries")]
+        [ProducesResponseType(typeof(ApiResponse<List<NutritionEntryResultDto>>), StatusCodes.Status200OK)]
+        [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status400BadRequest)]
+        [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+        public async Task<IActionResult> GetEntries([FromQuery] DateTime? date)
+        {
+            var userId = User.FindFirstValue(ClaimTypes.NameIdentifier);
+            if (userId == null) return Unauthorized();
+
+            var result = await _nutritionService.GetEntriesAsync(userId, date);
+
+            if (!result.Succeeded) return BadRequest(result);
+            return Ok(result);
+        }
+
+        /// <summary>حذف سجل أكل.</summary>
+        [HttpDelete("entries/{id}")]
+        [ProducesResponseType(typeof(ApiResponse<bool>), StatusCodes.Status200OK)]
+        [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status400BadRequest)]
+        [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+        public async Task<IActionResult> DeleteEntry(int id)
+        {
+            var userId = User.FindFirstValue(ClaimTypes.NameIdentifier);
+            if (userId == null) return Unauthorized();
+
+            var result = await _nutritionService.DeleteEntryAsync(userId, id);
+
+            if (!result.Succeeded) return BadRequest(result);
+            return Ok(result);
+        }
+
     }
 }
-
-

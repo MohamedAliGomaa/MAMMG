@@ -1,0 +1,167 @@
+# HealthyPlatform API - contract for the Flutter client (HealthyLife)
+
+This document records the decisions behind the changes made for the Flutter team's request
+(Dec 12, 2026). The machine-readable contract is `docs/swagger.json`.
+
+## The one response envelope
+
+Every endpoint that returns data wraps it in a single envelope:
+
+```json
+{ "succeeded": true, "message": "...", "error": null, "data": { } }
+```
+
+* `data` is the typed body described in `swagger.json` for each operation.
+* Failures return `succeeded: false`, `message` with a human-readable reason (Arabic), and
+  `error` as a list of strings.
+* **400 is the canonical error envelope.** Automatic model-validation errors (missing or
+  invalid fields) now return the same envelope instead of the ASP.NET `{"errors": {...}}` map,
+  so the client only needs to read `error[]`.
+* **401 has no body.** A missing, invalid or expired access token returns a bare 401.
+* Endpoints documented as **204** (logout, delete account, mark notification read) return no body.
+
+## Registration: two steps, OTP kept
+
+The existing flow is kept; it was not replaced with single-step registration.
+
+1. `POST /api/Auth/register` with the account fields. Response: `data` is a message string.
+   No account exists yet; a pending registration row is created and a code is emailed.
+2. `POST /api/Auth/verify-registration-otp` with `{email, otp}`. On success the account is
+   created and the response `data` is an `AuthResponseDto` with `token`, `refreshToken`,
+   `refreshTokenExpiresAt`, `userId`, `userName`, `email`, `role`.
+3. `POST /api/Auth/resend-registration-otp` with `{email}` - **new endpoint**. Re-sends a code
+   for the same pending registration.
+
+OTP rules: 6 digits, valid for 10 minutes, one pending registration per email (registering the
+same email again replaces the code). The client needs a code screen between steps 1 and 2.
+
+## Tokens
+
+* `POST /api/Auth/login`, `verify-registration-otp` and `google-login` now return
+  `refreshToken` and `refreshTokenExpiresAt` next to the existing `token`.
+* `POST /api/Auth/refresh` with `{refreshToken}` returns
+  `{accessToken, refreshToken, refreshTokenExpiresAt}`, or **401** when the token is invalid,
+  revoked or expired.
+* Refresh tokens are single-use: the old one is revoked on every refresh, so always store the
+  new one. Lifetime is 30 days.
+* `POST /api/Auth/logout` with `{refreshToken}` revokes it and returns **204**.
+* `DELETE /api/Auth/account` with `{password}` deletes the account and all of its data and
+  returns **204**. A wrong password returns 400 with the envelope.
+* `POST /api/Auth/change-password` was already implemented and keeps the same envelope.
+
+## Enum numbers (confirmed against the code)
+
+These are the values stored in the database and returned by the API. They are also published in
+the `swagger.json` descriptions.
+
+| Enum | Values |
+| --- | --- |
+| SleepQuality | 1 = Poor, 2 = Average, 3 = Good, 4 = Excellent |
+| Gender | 1 = Male, 2 = Female |
+| ActivityLevel | 1 = Sedentary, 2 = LightlyActive, 3 = ModeratelyActive, 4 = VeryActive, 5 = ExtraActive |
+| Goal | 1 = WeightLoss, 2 = Maintenance, 3 = WeightGain |
+| MealType | 1 = Breakfast, 2 = Lunch, 3 = Dinner, 4 = Snack |
+| CardioActivityType | 1 = Indoor, 2 = Outdoor, 3 = Bodyweight |
+
+**Two differences from the requirement message, worth reading twice:**
+
+* SleepQuality: the message said `1 excellent ... 4 poor`. The code and the existing rows are
+  the other way round: **1 = Poor, 4 = Excellent**. The enum was not renumbered, because that
+  would silently flip every stored sleep record and every existing client.
+* ActivityLevel: the message said `2 low, 3 moderate, 4 high`. The code has **five** levels
+  starting at 1 (Sedentary), so low = 1 and high = 4, with 5 = ExtraActive on top.
+
+Gender and Goal match the message exactly.
+
+## Per-area endpoints
+
+### Water
+
+* `POST /api/Water` body `{amountMl, recordedAt?}` (recordedAt is ISO 8601 UTC). Response `data`
+  contains the created row (`id`, `amountMl`, `recordedAt`) **and** today's summary, because the
+  old Angular client reads the summary fields from the same response.
+* `PUT /api/Water/{id}` body `{amountMl, recordedAt?}` - new endpoint, same response shape.
+* `DELETE /api/Water/{id}` returns today's summary.
+* `GET /api/Water/today` returns `goalMl`, `totalMl`, `remainingMl`, `percentCompleted` and
+  `entries: [{id, amountMl, recordedAt, time}]`. `goalMl`/`totalMl` are aliases of the existing
+  `dailyGoalMl`/`consumedMl`, kept so old clients keep working.
+* A future `recordedAt` is rejected with 400.
+
+### Sleep
+
+* `POST /api/Sleep` body `{sleepDate, bedtime, wakeTime, quality, note?}`; response `data` is the
+  saved row with `id` and the server-calculated `durationMinutes`.
+* `PUT /api/Sleep/{id}` accepts the same body.
+* `GET /api/Sleep` returns `id, sleepDate, bedtime, wakeTime, quality, note, durationMinutes`.
+* `GET /api/Sleep/summary` now also returns `goalMinutes` (alias of `dailySleepGoalMinutes`).
+* `note` is optional, max 500 characters.
+
+### Cardio
+
+* `PUT /api/Cardio/today` body `{durationMinutes, activityType?, distanceKm?, calories?}` - still
+  an upsert for today. `activityType` accepts `indoor` / `outdoor` / `bodyweight` or `1` / `2` / `3`.
+* `GET /api/Cardio/history?from=&to=` - new endpoint, oldest first, each row
+  `{id, date, durationMinutes, activityType, activityTypeId, distanceKm, calories}`.
+* `GET /api/Cardio/today` returns the same extra fields.
+
+### Weight
+
+* `GET /api/weight?from=&to=` returns `[{id, weightKg, recordedAt, loggedAt}]`. `recordedAt` is
+  the new name; `loggedAt` is kept for the old client.
+* `PUT /api/weight/{id}` body `{weightKg}` and `DELETE /api/weight/{id}` - new endpoints. Editing
+  or deleting the newest entry recalculates the profile weight, water goal, calorie goal and the
+  active meal plan.
+* `GET /api/Profile` already includes `targetWeightKg`.
+
+### Profile
+
+`GET /api/Profile` now also returns `firstName`, `lastName`, `phoneNumber` and `dateOfBirth`.
+`fullName` and `birthDate` are unchanged. The account stores one full name, so `firstName` is the
+first word and `lastName` is the rest.
+
+### Food and nutrition entries
+
+* `GET /api/FoodSearch/foods?query=&category=&lang=` - every item now carries `nameAr`, and with
+  `lang=ar` the `name` field returns the Arabic name (falling back to English) and the search
+  matches Arabic names too.
+* `POST /api/nutrition/entries` body `{foodId, grams, mealType, eatenAt?}` - new endpoint. Returns
+  the saved row with `id`, macros computed from the food's per-100 g values, `mealType` and
+  `mealTypeId`. Logging the same food in the same meal on the same day updates the existing row
+  instead of failing.
+* `GET /api/nutrition/entries?date=yyyy-MM-dd` - new endpoint, defaults to today (Egypt time).
+* `DELETE /api/nutrition/entries/{id}` - new endpoint.
+
+### AI proxy
+
+`/api/ai/**` forwards to the external AI service and returns its body unchanged, so those
+responses are **not** wrapped in the envelope and their schemas are declared as free-form objects
+in `swagger.json`. The AI service owns those shapes.
+
+## Behaviour changes to be aware of
+
+1. `POST /api/Water` returns the created row plus the summary instead of only the summary.
+2. Automatic validation errors now return the envelope instead of `{"errors": {...}}`.
+3. `POST /api/Auth/login`, `verify-registration-otp` and `google-login` return two extra fields.
+
+Nothing was renamed or removed, no route was changed, and JWT bearer auth is untouched.
+
+## Regenerating `docs/swagger.json`
+
+```bash
+dotnet build
+ConnectionStrings__DefaultConnection="Server=.;Database=x;Trusted_Connection=True" \
+JwtSettings__Key="design-time-only-key-0123456789abcdef0123456789abcdef" \
+JwtSettings__Issuer="HealthyPlatform" JwtSettings__Audience="HealthyPlatform" \
+dotnet swagger tofile --output docs/swagger.json \
+  HealthyPlatform.WebAPI/bin/Debug/net8.0/HealthyPlatform.WebAPI.dll v1
+```
+
+(The app itself reads the real connection string and JWT settings from App Service configuration;
+they are only needed so the host can be built at design time.)
+
+## Database
+
+One migration: `AddFlutterApiContract` - adds `SleepLogs.Note`, `MealLogs.EatenAt`,
+`FoodItems.NameAr` (plus Arabic names for the 13 seeded foods), `CardioLogs.ActivityType`,
+`CardioLogs.DistanceKm`, `CardioLogs.Calories`, and the `RefreshTokens` table. It is additive:
+no column is dropped or renamed.

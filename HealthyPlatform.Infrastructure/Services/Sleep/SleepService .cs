@@ -1,4 +1,4 @@
-﻿using HealthyPlatform.Application.Common;
+using HealthyPlatform.Application.Common;
 using HealthyPlatform.Application.DTOs.Sleep;
 using HealthyPlatform.Application.Interfaces.ISleep;
 using HealthyPlatform.Domain.Entities.Sleep;
@@ -43,6 +43,7 @@ namespace HealthyPlatform.Infrastructure.Services.Sleep
                 return ApiResponse<SleepSummaryDto>.Success(new SleepSummaryDto
                 {
                     DailySleepGoalMinutes = DailyGoalMinutes,
+                    GoalMinutes = DailyGoalMinutes,
                     Status = "NoData"
 
                 });
@@ -58,6 +59,7 @@ namespace HealthyPlatform.Infrastructure.Services.Sleep
             {
                 AverageSleepMinutes = (int)Math.Round(average),
                 DailySleepGoalMinutes = DailyGoalMinutes,
+                GoalMinutes = DailyGoalMinutes,
                 RecordsCount = count,
                 GoalPercent = percent,
                 Status = GetStatus(percent)
@@ -89,7 +91,8 @@ namespace HealthyPlatform.Infrastructure.Services.Sleep
                 Bedtime = bedtime,
                 WakeTime = wakeTime,
                 DurationMinutes = CalculateDurationMinutes(bedtime, wakeTime), // السيرفر هو اللي بيحسبها
-                Quality = dto.Quality!.Value
+                Quality = dto.Quality!.Value,
+                Note = NormalizeNote(dto.Note)
             };
 
             _context.SleepLogs.Add(log);
@@ -199,6 +202,7 @@ namespace HealthyPlatform.Infrastructure.Services.Sleep
             log.WakeTime = wakeTime;
             log.DurationMinutes = CalculateDurationMinutes(bedTime, wakeTime);
             log.Quality = dto.Quality!.Value;
+            log.Note = NormalizeNote(dto.Note);
 
             try
             {
@@ -309,8 +313,18 @@ namespace HealthyPlatform.Infrastructure.Services.Sleep
             Bedtime = log.Bedtime.ToString(@"hh\:mm", CultureInfo.InvariantCulture),
             WakeTime = log.WakeTime.ToString(@"hh\:mm", CultureInfo.InvariantCulture),
             DurationMinutes = log.DurationMinutes,
-            Quality = (int)log.Quality
+            Quality = (int)log.Quality,
+            Note = log.Note
         };
+
+        // الملاحظات: بنشيل المسافات الزايدة، والنص الفاضي بيتحول null
+        private static string? NormalizeNote(string? note)
+        {
+            if (string.IsNullOrWhiteSpace(note)) return null;
+
+            var trimmed = note.Trim();
+            return trimmed.Length <= 500 ? trimmed : trimmed[..500];
+        }
 
 
 

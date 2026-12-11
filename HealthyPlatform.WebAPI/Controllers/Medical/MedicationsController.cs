@@ -1,4 +1,5 @@
 using HealthyPlatform.Application.DTOs.Medical.Medications;
+using HealthyPlatform.Application.Common;
 using HealthyPlatform.Application.Interfaces.IMedicalService;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -19,6 +20,9 @@ namespace HealthyPlatform.WebAPI.Controllers.Medical
         }
 
         // GET /api/medications
+        [ProducesResponseType(typeof(ApiResponse<List<MedicationDto>>), StatusCodes.Status200OK)]
+        [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status400BadRequest)]
+        [ProducesResponseType(StatusCodes.Status401Unauthorized)]
         [HttpGet]
         public async Task<IActionResult> GetAll()
         {
@@ -32,6 +36,9 @@ namespace HealthyPlatform.WebAPI.Controllers.Medical
         }
 
         // POST /api/medications
+        [ProducesResponseType(typeof(ApiResponse<MedicationDto>), StatusCodes.Status200OK)]
+        [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status400BadRequest)]
+        [ProducesResponseType(StatusCodes.Status401Unauthorized)]
         [HttpPost]
         public async Task<IActionResult> Create([FromBody] SaveMedicationDto dto)
         {
@@ -45,6 +52,9 @@ namespace HealthyPlatform.WebAPI.Controllers.Medical
         }
 
         // PUT /api/medications/{id}
+        [ProducesResponseType(typeof(ApiResponse<MedicationDto>), StatusCodes.Status200OK)]
+        [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status400BadRequest)]
+        [ProducesResponseType(StatusCodes.Status401Unauthorized)]
         [HttpPut("{id}")]
         public async Task<IActionResult> Update(int id, [FromBody] SaveMedicationDto dto)
         {
@@ -58,6 +68,9 @@ namespace HealthyPlatform.WebAPI.Controllers.Medical
         }
 
         // DELETE /api/medications/{id}
+        [ProducesResponseType(typeof(ApiResponse<string>), StatusCodes.Status200OK)]
+        [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status400BadRequest)]
+        [ProducesResponseType(StatusCodes.Status401Unauthorized)]
         [HttpDelete("{id}")]
         public async Task<IActionResult> Delete(int id)
         {
@@ -72,6 +85,9 @@ namespace HealthyPlatform.WebAPI.Controllers.Medical
 
         // POST /api/medications/{id}/doses
         // تعليم جرعة إنها اتاخدت
+        [ProducesResponseType(typeof(ApiResponse<MedicationDto>), StatusCodes.Status200OK)]
+        [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status400BadRequest)]
+        [ProducesResponseType(StatusCodes.Status401Unauthorized)]
         [HttpPost("{id}/doses")]
         public async Task<IActionResult> LogDose(int id, [FromBody] LogDoseDto dto)
         {

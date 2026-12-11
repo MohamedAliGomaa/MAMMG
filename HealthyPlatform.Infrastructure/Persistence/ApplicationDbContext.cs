@@ -1,4 +1,5 @@
-﻿using HealthyPlatform.Domain.Entities;
+using HealthyPlatform.Domain.Entities;
+using HealthyPlatform.Domain.Entities.Auth;
 using HealthyPlatform.Domain.Entities.CardioLog;
 using HealthyPlatform.Domain.Entities.Medical;
 using HealthyPlatform.Domain.Entities.Notification;
@@ -46,6 +47,9 @@ namespace HealthyPlatform.Infrastructure.Persistence
 
         // جدول سجل الأكل اللي المستخدم بيسجله بنفسه (من بره الخطة)
         public DbSet<FoodLogEntry> FoodLogEntries => Set<FoodLogEntry>();
+
+        // توكنات تجديد الجلسة (refresh tokens)
+        public DbSet<RefreshToken> RefreshTokens => Set<RefreshToken>();
         protected override void OnModelCreating(ModelBuilder builder)
         {
             base.OnModelCreating(builder);
@@ -61,6 +65,19 @@ namespace HealthyPlatform.Infrastructure.Persistence
 
             });
 
+            builder.Entity<RefreshToken>(e =>
+            {
+                e.Property(t => t.UserId).HasMaxLength(450).IsRequired();
+                e.Property(t => t.TokenHash).HasMaxLength(64).IsRequired();
+                e.Property(t => t.ReplacedByTokenHash).HasMaxLength(64);
+
+                // التوكن الواحد بيترجع مرة واحدة بس
+                e.HasIndex(t => t.TokenHash).IsUnique();
+
+                // Index بيسرع إلغاء كل توكنات مستخدم وقت حذف الحساب
+                e.HasIndex(t => new { t.UserId, t.ExpiresAt });
+            });
+
             builder.Entity<SleepLog>(e =>
             {
                 // طول محدد لـ UserId عشان نقدر نعمله Index
@@ -69,6 +86,9 @@ namespace HealthyPlatform.Infrastructure.Persistence
                 // التاريخ بيتخزن كتاريخ بس من غير ساعة
                 e.Property(s => s.SleepDate).HasColumnType("date");
 
+                // ملاحظات النوم: بحد أقصى 500 حرف
+                e.Property(s => s.Note).HasMaxLength(500);
+
                 // قاعدة: سجل واحد لكل مستخدم في كل يوم
                 // لو حد حاول يسجل يوم موجود الداتابيز نفسها هترفض
                 e.HasIndex(s => new { s.UserId, s.SleepDate }).IsUnique();
@@ -76,19 +96,19 @@ namespace HealthyPlatform.Infrastructure.Persistence
 
 
             builder.Entity<FoodItem>().HasData(
-                new FoodItem { Id = 1, Name = "Rice", Category = "Lunch", CaloriesPer100g = 130, ProteinPer100g = 2.7, CarbsPer100g = 28, FatPer100g = 0.3, MinGrams = 100, MaxGrams = 350 },
-                new FoodItem { Id = 2, Name = "Chicken", Category = "Lunch", CaloriesPer100g = 165, ProteinPer100g = 31, CarbsPer100g = 0, FatPer100g = 3.6, MinGrams = 100, MaxGrams = 300 },
-                new FoodItem { Id = 3, Name = "Eggs", Category = "Breakfast", CaloriesPer100g = 155, ProteinPer100g = 13, CarbsPer100g = 1.1, FatPer100g = 11, MinGrams = 50, MaxGrams = 250 },
-                new FoodItem { Id = 4, Name = "Bread", Category = "Breakfast", CaloriesPer100g = 265, ProteinPer100g = 9, CarbsPer100g = 49, FatPer100g = 3.2, MinGrams = 30, MaxGrams = 150 },
-                new FoodItem { Id = 5, Name = "Beans", Category = "Breakfast", CaloriesPer100g = 110, ProteinPer100g = 7.6, CarbsPer100g = 19.7, FatPer100g = 0.4, MinGrams = 100, MaxGrams = 400 },
-                new FoodItem { Id = 6, Name = "Cheese", Category = "Breakfast", CaloriesPer100g = 264, ProteinPer100g = 14, CarbsPer100g = 4, FatPer100g = 21, MinGrams = 20, MaxGrams = 100 },
-                new FoodItem { Id = 7, Name = "Yogurt", Category = "Breakfast", CaloriesPer100g = 61, ProteinPer100g = 3.5, CarbsPer100g = 4.7, FatPer100g = 3.3, MinGrams = 100, MaxGrams = 400 },
-                new FoodItem { Id = 8, Name = "Oats", Category = "Breakfast", CaloriesPer100g = 389, ProteinPer100g = 16.9, CarbsPer100g = 66, FatPer100g = 6.9, MinGrams = 30, MaxGrams = 100 },
-                new FoodItem { Id = 9, Name = "Fish", Category = "Dinner", CaloriesPer100g = 130, ProteinPer100g = 22, CarbsPer100g = 0, FatPer100g = 4.5, MinGrams = 100, MaxGrams = 300 },
-                new FoodItem { Id = 10, Name = "Potato", Category = "Lunch", CaloriesPer100g = 87, ProteinPer100g = 1.9, CarbsPer100g = 20, FatPer100g = 0.1, MinGrams = 100, MaxGrams = 400 },
-                new FoodItem { Id = 11, Name = "Vegetables", Category = "Dinner", CaloriesPer100g = 25, ProteinPer100g = 1.5, CarbsPer100g = 5, FatPer100g = 0.2, MinGrams = 100, MaxGrams = 400 },
-                new FoodItem { Id = 12, Name = "Bananas", Category = "Snack", CaloriesPer100g = 89, ProteinPer100g = 1.1, CarbsPer100g = 22.8, FatPer100g = 0.3, MinGrams = 50, MaxGrams = 250 },
-                new FoodItem { Id = 13, Name = "Apple", Category = "Snack", CaloriesPer100g = 52, ProteinPer100g = 0.3, CarbsPer100g = 14, FatPer100g = 0.2, MinGrams = 80, MaxGrams = 300 }
+                new FoodItem { Id = 1, Name = "Rice", Category = "Lunch", NameAr = "أرز", CaloriesPer100g = 130, ProteinPer100g = 2.7, CarbsPer100g = 28, FatPer100g = 0.3, MinGrams = 100, MaxGrams = 350 },
+                new FoodItem { Id = 2, Name = "Chicken", Category = "Lunch", NameAr = "فراخ", CaloriesPer100g = 165, ProteinPer100g = 31, CarbsPer100g = 0, FatPer100g = 3.6, MinGrams = 100, MaxGrams = 300 },
+                new FoodItem { Id = 3, Name = "Eggs", Category = "Breakfast", NameAr = "بيض", CaloriesPer100g = 155, ProteinPer100g = 13, CarbsPer100g = 1.1, FatPer100g = 11, MinGrams = 50, MaxGrams = 250 },
+                new FoodItem { Id = 4, Name = "Bread", Category = "Breakfast", NameAr = "عيش", CaloriesPer100g = 265, ProteinPer100g = 9, CarbsPer100g = 49, FatPer100g = 3.2, MinGrams = 30, MaxGrams = 150 },
+                new FoodItem { Id = 5, Name = "Beans", Category = "Breakfast", NameAr = "فول", CaloriesPer100g = 110, ProteinPer100g = 7.6, CarbsPer100g = 19.7, FatPer100g = 0.4, MinGrams = 100, MaxGrams = 400 },
+                new FoodItem { Id = 6, Name = "Cheese", Category = "Breakfast", NameAr = "جبنة", CaloriesPer100g = 264, ProteinPer100g = 14, CarbsPer100g = 4, FatPer100g = 21, MinGrams = 20, MaxGrams = 100 },
+                new FoodItem { Id = 7, Name = "Yogurt", Category = "Breakfast", NameAr = "زبادي", CaloriesPer100g = 61, ProteinPer100g = 3.5, CarbsPer100g = 4.7, FatPer100g = 3.3, MinGrams = 100, MaxGrams = 400 },
+                new FoodItem { Id = 8, Name = "Oats", Category = "Breakfast", NameAr = "شوفان", CaloriesPer100g = 389, ProteinPer100g = 16.9, CarbsPer100g = 66, FatPer100g = 6.9, MinGrams = 30, MaxGrams = 100 },
+                new FoodItem { Id = 9, Name = "Fish", Category = "Dinner", NameAr = "سمك", CaloriesPer100g = 130, ProteinPer100g = 22, CarbsPer100g = 0, FatPer100g = 4.5, MinGrams = 100, MaxGrams = 300 },
+                new FoodItem { Id = 10, Name = "Potato", Category = "Lunch", NameAr = "بطاطس", CaloriesPer100g = 87, ProteinPer100g = 1.9, CarbsPer100g = 20, FatPer100g = 0.1, MinGrams = 100, MaxGrams = 400 },
+                new FoodItem { Id = 11, Name = "Vegetables", Category = "Dinner", NameAr = "خضار", CaloriesPer100g = 25, ProteinPer100g = 1.5, CarbsPer100g = 5, FatPer100g = 0.2, MinGrams = 100, MaxGrams = 400 },
+                new FoodItem { Id = 12, Name = "Bananas", Category = "Snack", NameAr = "موز", CaloriesPer100g = 89, ProteinPer100g = 1.1, CarbsPer100g = 22.8, FatPer100g = 0.3, MinGrams = 50, MaxGrams = 250 },
+                new FoodItem { Id = 13, Name = "Apple", Category = "Snack", NameAr = "تفاح", CaloriesPer100g = 52, ProteinPer100g = 0.3, CarbsPer100g = 14, FatPer100g = 0.2, MinGrams = 80, MaxGrams = 300 }
             );
 
 
@@ -101,6 +121,9 @@ namespace HealthyPlatform.Infrastructure.Persistence
             builder.Entity<FoodItem>(e =>
             {
                 e.Property(f => f.Name).HasMaxLength(100).IsRequired();
+
+                // الاسم العربي اختياري وبحد أقصى 100 حرف
+                e.Property(f => f.NameAr).HasMaxLength(100);
             });
 
             builder.Entity<MealPlan>(e =>
@@ -151,6 +174,9 @@ namespace HealthyPlatform.Infrastructure.Persistence
                 // قاعدة: جلسة واحدة لكل مستخدم في كل يوم
                 // المستخدم ممكن يبقى عنده جلسات كتير (جلسة كل يوم)، بس مفيش جلستين لنفس اليوم
                 e.HasIndex(c => new { c.UserId, c.Date }).IsUnique();
+
+                // نوع النشاط بيتخزن كرقم (1 Indoor, 2 Outdoor, 3 Bodyweight)
+                e.Property(c => c.ActivityType).HasConversion<int>();
 
             });
 

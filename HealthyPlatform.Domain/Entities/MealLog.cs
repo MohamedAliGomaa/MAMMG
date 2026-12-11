@@ -1,4 +1,4 @@
-﻿using HealthyPlatform.Domain.Enums;
+using HealthyPlatform.Domain.Enums;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -17,6 +17,9 @@ namespace HealthyPlatform.Domain.Entities
 
         // تاريخ اليوم بتوقيت مصر من غير وقت، والسيرفر هو اللي بيحدده
         public DateTime Date { get; set; }
+
+        // وقت الأكل الفعلي (UTC) لو العميل بعته في /api/nutrition/entries
+        public DateTime? EatenAt { get; set; }
 
         // الصنف ده اتاكل في أنهي وجبة (إفطار / غداء / سناك / عشاء)
         public MealType MealType { get; set; }

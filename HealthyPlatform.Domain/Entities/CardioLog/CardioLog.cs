@@ -1,4 +1,5 @@
-﻿using System;
+using HealthyPlatform.Domain.Enums;
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text;
@@ -21,5 +22,14 @@ namespace HealthyPlatform.Domain.Entities.CardioLog
 
         // مدة الكارديو بالدقايق: المستخدم بيختارها والسيرفر بيفحصها (5 إلى 300)
         public int DurationMinutes { get; set; }
+
+        // نوع النشاط (Indoor / Outdoor / Bodyweight) - اختياري عشان السجلات القديمة
+        public CardioActivityType? ActivityType { get; set; }
+
+        // المسافة بالكيلومتر (اختياري)
+        public double? DistanceKm { get; set; }
+
+        // السعرات المحروقة (اختياري)
+        public int? Calories { get; set; }
     }
 }

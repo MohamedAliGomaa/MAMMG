@@ -10,6 +10,7 @@ using HealthyPlatform.Infrastructure.BackgroundJobs;
 using HealthyPlatform.Infrastructure.Identity;
 using HealthyPlatform.Infrastructure.Persistence;
 using HealthyPlatform.Infrastructure.Services;
+using HealthyPlatform.Infrastructure.Services.Ai;
 using HealthyPlatform.Infrastructure.Services.BlobStorageService;
 using HealthyPlatform.Infrastructure.Services.CardioService;
 using HealthyPlatform.Infrastructure.Services.Dashbord;
@@ -24,6 +25,7 @@ using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Options;
 using Microsoft.IdentityModel.Tokens;
 using System;
 using System.Collections.Generic;
@@ -132,6 +134,20 @@ namespace HealthyPlatform.Infrastructure
 
             // سجل الأكل
             services.AddScoped<IFoodLogService, FoodLogService>();
+
+            // بروكسي خدمة الذكاء الاصطناعي: HttpClient واحد بيتعاد استخدامه، والمفتاح بيتقرأ وقت الطلب
+            services.Configure<AiServiceSettings>(configuration.GetSection("AiService"));
+            services.AddHttpClient<IAiService, AiService>((provider, client) =>
+            {
+                var aiSettings = provider.GetRequiredService<IOptions<AiServiceSettings>>().Value;
+
+                // لو العنوان مش متسجل أو مش صالح، التطبيق بيقوم عادي والطلب هو اللي بيرجع 503 برسالة واضحة
+                if (Uri.TryCreate(aiSettings.BaseUrl?.TrimEnd('/') + "/", UriKind.Absolute, out var baseUri))
+                    client.BaseAddress = baseUri;
+
+                client.Timeout = TimeSpan.FromSeconds(
+                    aiSettings.TimeoutSeconds > 0 ? aiSettings.TimeoutSeconds : 180);
+            });
             return services;
 
 

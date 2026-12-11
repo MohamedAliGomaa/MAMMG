@@ -414,7 +414,9 @@ public class NutritionService : INutritionService
             "ما شاء الله!",
             "أكلت كل خطتك النهاردة، كمّل كده!",
             "Calories",
-            NotificationLinks.Meals);
+            NotificationLinks.Meals,
+            "Well done!",
+            "You finished your whole meal plan today. Keep it up!");
     }
     #endregion
 

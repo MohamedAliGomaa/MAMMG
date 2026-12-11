@@ -31,5 +31,19 @@ namespace HealthyPlatform.API.Controllers
             if (!result.Succeeded) return BadRequest(result);
             return Ok(result);
         }
+
+        // GET /api/weight?from=&to=
+        // سجلات الوزن في الفترة (الطرفين اختياريين) عشان شاشة تطور الوزن
+        [HttpGet]
+        public async Task<IActionResult> GetRange([FromQuery] DateTime? from, [FromQuery] DateTime? to)
+        {
+            var userId = User.FindFirstValue(ClaimTypes.NameIdentifier);
+            if (userId == null) return Unauthorized();
+
+            var result = await _weightService.GetRangeAsync(userId, from, to);
+
+            if (!result.Succeeded) return BadRequest(result);
+            return Ok(result);
+        }
     }
 }

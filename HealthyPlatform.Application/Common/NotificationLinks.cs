@@ -10,5 +10,6 @@ namespace HealthyPlatform.Application.Common
     {
         public const string Water = "/water";
         public const string Meals = "/meals";
+        public const string Medical = "/medical";
     }
 }

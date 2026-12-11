@@ -2,6 +2,7 @@
 using HealthyPlatform.Application.Interfaces.Dashboard;
 using HealthyPlatform.Application.Interfaces.IBlobStorageService;
 using HealthyPlatform.Application.Interfaces.ICardioService;
+using HealthyPlatform.Application.Interfaces.IMedicalService;
 using HealthyPlatform.Application.Interfaces.ISleep;
 using HealthyPlatform.Application.Interfaces.IWater;
 using HealthyPlatform.Application.Interfaces.NotificationService;
@@ -9,9 +10,12 @@ using HealthyPlatform.Infrastructure.BackgroundJobs;
 using HealthyPlatform.Infrastructure.Identity;
 using HealthyPlatform.Infrastructure.Persistence;
 using HealthyPlatform.Infrastructure.Services;
+using HealthyPlatform.Infrastructure.Services.Ai;
 using HealthyPlatform.Infrastructure.Services.BlobStorageService;
 using HealthyPlatform.Infrastructure.Services.CardioService;
 using HealthyPlatform.Infrastructure.Services.Dashbord;
+using HealthyPlatform.Infrastructure.Services.FoodLog;
+using HealthyPlatform.Infrastructure.Services.Medical;
 using HealthyPlatform.Infrastructure.Services.NotificationService;
 using HealthyPlatform.Infrastructure.Services.Sleep;
 using HealthyPlatform.Infrastructure.Services.Water;
@@ -21,6 +25,7 @@ using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Options;
 using Microsoft.IdentityModel.Tokens;
 using System;
 using System.Collections.Generic;
@@ -115,8 +120,34 @@ namespace HealthyPlatform.Infrastructure
             services.AddScoped<INotificationService, NotificationService>();
             //
             services.AddHostedService<WaterReminderWorker>();
+            services.AddHostedService<VitalsReminderWorker>();
+            services.AddHostedService<MedicationReminderWorker>();
             //
             services.AddScoped<IDashboardService, DashboardService>();
+
+            // الجزء الطبي: الضغط والسكر والتاريخ المرضي والأدوية
+            services.AddScoped<IBloodPressureService, BloodPressureService>();
+            services.AddScoped<IBloodSugarService, BloodSugarService>();
+            services.AddScoped<IMedicalService, MedicalService>();
+            services.AddScoped<IMedicalHistoryService, MedicalHistoryService>();
+            services.AddScoped<IMedicationService, MedicationService>();
+
+            // سجل الأكل
+            services.AddScoped<IFoodLogService, FoodLogService>();
+
+            // بروكسي خدمة الذكاء الاصطناعي: HttpClient واحد بيتعاد استخدامه، والمفتاح بيتقرأ وقت الطلب
+            services.Configure<AiServiceSettings>(configuration.GetSection("AiService"));
+            services.AddHttpClient<IAiService, AiService>((provider, client) =>
+            {
+                var aiSettings = provider.GetRequiredService<IOptions<AiServiceSettings>>().Value;
+
+                // لو العنوان مش متسجل أو مش صالح، التطبيق بيقوم عادي والطلب هو اللي بيرجع 503 برسالة واضحة
+                if (Uri.TryCreate(aiSettings.BaseUrl?.TrimEnd('/') + "/", UriKind.Absolute, out var baseUri))
+                    client.BaseAddress = baseUri;
+
+                client.Timeout = TimeSpan.FromSeconds(
+                    aiSettings.TimeoutSeconds > 0 ? aiSettings.TimeoutSeconds : 180);
+            });
             return services;
 
 

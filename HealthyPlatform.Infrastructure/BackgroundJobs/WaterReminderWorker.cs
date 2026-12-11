@@ -78,7 +78,9 @@ namespace HealthyPlatform.Infrastructure.BackgroundJobs
                     "تذكير المياه 💧",
                     "لسه ماسجّلتش مياه النهاردة، اشرب كوباية وسجّلها!",
                     "WaterReminder",
-                    NotificationLinks.Water);
+                    NotificationLinks.Water,
+                    "Water reminder 💧",
+                    "You haven't logged any water today. Drink a glass and log it!");
             }
         }
 

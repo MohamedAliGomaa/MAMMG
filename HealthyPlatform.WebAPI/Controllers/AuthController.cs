@@ -1,7 +1,9 @@
 ﻿using HealthyPlatform.Application.DTOs.Auth;
 using HealthyPlatform.Application.Interfaces;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
+using System.Security.Claims;
 
 namespace HealthyPlatform.WebAPI.Controllers
 {
@@ -88,6 +90,22 @@ namespace HealthyPlatform.WebAPI.Controllers
         public async Task<IActionResult> ResetPassword([FromBody] ResetPasswordDto dto)
         {
             var result = await _authService.ResetPasswordAsync(dto);
+            return result.Succeeded ? Ok(result) : BadRequest(result);
+        }
+        #endregion
+
+        #region ChangePassword
+        // POST /api/Auth/change-password
+        // تغيير كلمة السر للمستخدم المسجل دخول (بيتأكد من كلمة السر الحالية)
+        [Authorize]
+        [HttpPost("change-password")]
+        public async Task<IActionResult> ChangePassword([FromBody] ChangePasswordDto dto)
+        {
+            // رقم المستخدم من الـ Token (مش من الفرونت)
+            var userId = User.FindFirstValue(ClaimTypes.NameIdentifier);
+            if (userId == null) return Unauthorized();
+
+            var result = await _authService.ChangePasswordAsync(userId, dto);
             return result.Succeeded ? Ok(result) : BadRequest(result);
         }
         #endregion

@@ -15,6 +15,9 @@ namespace HealthyPlatform.Application.Interfaces
         // دالة الجزء الأول: تحديث الوزن وإعادة حساب السعرات
         Task<ApiResponse<WeightResultDto>> LogWeightAsync(string userId, LogWeightDto dto);
 
+        // سجلات الوزن في فترة (from و to اختياريين) عشان شاشة تطور الوزن
+        Task<ApiResponse<List<WeightLogDto>>> GetRangeAsync(string userId, DateTime? from, DateTime? to);
+
 
     }
 }

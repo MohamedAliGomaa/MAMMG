@@ -82,7 +82,9 @@ namespace HealthyPlatform.Infrastructure.Services.Water
                     "مبروك! 🎉",
                     "حققت هدف المياه النهاردة، كمّل كده!",
                     "Water",
-                    NotificationLinks.Water);
+                    NotificationLinks.Water,
+                    "Congratulations! 🎉",
+                    "You hit your water goal today. Keep it up!");
             }
 
 

@@ -24,7 +24,8 @@ namespace HealthyPlatform.Infrastructure.Services.NotificationService
             _pusher = pusher;
         }
 
-        public async Task CreateAsync(string userId , string title , string message , string type, string? link = null)
+        public async Task CreateAsync(string userId , string title , string message , string type, string? link = null,
+            string? titleEn = null, string? messageEn = null, string? dedupeKey = null)
         {
             var notification = new Notification
             {
@@ -32,11 +33,25 @@ namespace HealthyPlatform.Infrastructure.Services.NotificationService
                 Title = title,
                 Message = message,
                 Type = type,
-                Link = link
+                Link = link,
+                TitleEn = titleEn,
+                MessageEn = messageEn,
+                DedupeKey = dedupeKey
             };
 
             _context.Notifications.Add(notification);
-            await _context.SaveChangesAsync();
+
+            try
+            {
+                await _context.SaveChangesAsync();
+            }
+            catch (DbUpdateException ex) when (dedupeKey != null && IsDuplicateKey(ex))
+            {
+                // الإشعار ده اتبعت قبل كده: الـ Index الفريد على (UserId, DedupeKey) رفض التكرار
+                // فبنشيل المحاولة ونرجع من غير ما نرمي خطأ
+                _context.Entry(notification).State = EntityState.Detached;
+                return;
+            }
 
             // بعد الحفظ، نبعت الإشعار لحظيًا. لو SignalR فشل، الإشعار محفوظ فعلًا في الداتابيز.
             try
@@ -48,6 +63,8 @@ namespace HealthyPlatform.Infrastructure.Services.NotificationService
                     Message = notification.Message,
                     Type = notification.Type,
                     Link = notification.Link,
+                    TitleEn = notification.TitleEn,
+                    MessageEn = notification.MessageEn,
                     IsRead = notification.IsRead,
                     CreatedAt = notification.CreatedAt
                 });
@@ -72,6 +89,8 @@ namespace HealthyPlatform.Infrastructure.Services.NotificationService
                     Message = n.Message,
                     Type = n.Type,
                     Link = n.Link,
+                    TitleEn = n.TitleEn,
+                    MessageEn = n.MessageEn,
                     IsRead = n.IsRead,
                     CreatedAt = n.CreatedAt
                 })
@@ -101,9 +120,10 @@ namespace HealthyPlatform.Infrastructure.Services.NotificationService
 
 
 
-      
-
-
+        // أخطاء SQL Server بتاعة تكرار مفتاح فريد: 2601 (index فريد) و2627 (constraint فريد)
+        private static bool IsDuplicateKey(DbUpdateException ex) =>
+            ex.InnerException is Microsoft.Data.SqlClient.SqlException sql &&
+            (sql.Number == 2601 || sql.Number == 2627);
 
     }
 }

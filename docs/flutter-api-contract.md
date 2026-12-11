@@ -161,6 +161,11 @@ they are only needed so the host can be built at design time.)
 
 ## Database
 
+Apply it **before** the new code goes live: the new columns and the `RefreshTokens` table are
+needed at runtime (login writes to `RefreshTokens`). The idempotent script is committed as
+`docs/AddFlutterApiContract.sql` and can be run as-is in the Azure Portal query editor on
+`HealthyPlatformDb`, or with `dotnet ef database update`.
+
 One migration: `AddFlutterApiContract` - adds `SleepLogs.Note`, `MealLogs.EatenAt`,
 `FoodItems.NameAr` (plus Arabic names for the 13 seeded foods), `CardioLogs.ActivityType`,
 `CardioLogs.DistanceKm`, `CardioLogs.Calories`, and the `RefreshTokens` table. It is additive:

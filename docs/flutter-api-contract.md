@@ -206,7 +206,8 @@ they are only needed so the host can be built at design time.)
 ## Database
 
 Apply it **before** the new code goes live: the new columns and the `RefreshTokens` table are
-needed at runtime (login writes to `RefreshTokens`). The idempotent script is committed as
+needed at runtime (login writes to `RefreshTokens`, and every cardio write now writes
+`CardioLogs.PerformedAt`). The idempotent script is committed as
 `docs/AddFlutterApiContract.sql` and can be run as-is in the Azure Portal query editor on
 `HealthyPlatformDb`, or with `dotnet ef database update`.
 

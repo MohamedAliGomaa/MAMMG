@@ -1,9 +1,6 @@
 # Docs for the Azure Web Apps Deploy action: https://github.com/Azure/webapps-deploy
 # More GitHub Actions for Azure: https://github.com/Azure/actions
 
-# Docs for the Azure Web Apps Deploy action:
-# https://github.com/Azure/webapps-deploy
-
 name: Build and deploy ASP.Net Core app to Azure Web App - healthyplatform-api-mohamed
 
 on:
@@ -16,7 +13,7 @@ jobs:
   build:
     runs-on: ubuntu-latest
     permissions:
-      contents: read
+      contents: read #This is required for actions/checkout
 
     steps:
       - uses: actions/checkout@v4
@@ -30,7 +27,7 @@ jobs:
         run: dotnet build --configuration Release
 
       - name: dotnet publish
-        run: dotnet publish ./HealthyPlatform.WebAPI/HealthyPlatform.WebAPI.csproj -c Release -o ${{env.DOTNET_ROOT}}/myapp
+        run: dotnet publish -c Release -o ${{env.DOTNET_ROOT}}/myapp
 
       - name: Upload artifact for deployment job
         uses: actions/upload-artifact@v4
@@ -42,21 +39,21 @@ jobs:
     runs-on: ubuntu-latest
     needs: build
     permissions:
-      id-token: write
-      contents: read
+      id-token: write #This is required for requesting the JWT
+      contents: read #This is required for actions/checkout
 
     steps:
       - name: Download artifact from build job
         uses: actions/download-artifact@v4
         with:
           name: .net-app
-
+      
       - name: Login to Azure
         uses: azure/login@v2
         with:
-          client-id: ${{ secrets.AZUREAPPSERVICE_CLIENTID_CD8151030FA741DEAA5CFDD4E8D1A48F }}
-          tenant-id: ${{ secrets.AZUREAPPSERVICE_TENANTID_B77DCCF543324A8BA36E00FC12246C4E }}
-          subscription-id: ${{ secrets.AZUREAPPSERVICE_SUBSCRIPTIONID_21B98DB9FBBD4E78B9D75165BAB7E1C3 }}
+          client-id: ${{ secrets.AZUREAPPSERVICE_CLIENTID_0536F320CAE54E61AD51FCCB4AA1F176 }}
+          tenant-id: ${{ secrets.AZUREAPPSERVICE_TENANTID_CEC6114E7EA743478F988C6B6E5B8BE2 }}
+          subscription-id: ${{ secrets.AZUREAPPSERVICE_SUBSCRIPTIONID_8B939852696C4B33B8AD54FEBC8DE365 }}
 
       - name: Deploy to Azure Web App
         id: deploy-to-webapp
@@ -65,3 +62,4 @@ jobs:
           app-name: 'healthyplatform-api-mohamed'
           slot-name: 'Production'
           package: .
+          

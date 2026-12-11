@@ -18,5 +18,13 @@ namespace HealthyPlatform.Domain.Entities.Notification
 
         public string? Link { get; set; }   
 
+        // النص الإنجليزي للإشعار (اختياري): الإشعارات القديمة ملهاش نص إنجليزي
+        public string? TitleEn { get; set; }
+        public string? MessageEn { get; set; }
+
+        // مفتاح منع التكرار: إشعار واحد بس لكل مستخدم بنفس المفتاح
+        // (زي "vitals:pressure:2026-12-11")، وnull للإشعارات العادية
+        public string? DedupeKey { get; set; }
+
     }
 }

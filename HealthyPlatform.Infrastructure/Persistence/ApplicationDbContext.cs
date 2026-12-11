@@ -155,8 +155,19 @@ namespace HealthyPlatform.Infrastructure.Persistence
             });
 
 
-            builder.Entity<Notification>()
-                .HasIndex(n => new { n.UserId, n.IsRead });
+            builder.Entity<Notification>(e =>
+            {
+                // Index بيسرع عدّ الإشعارات غير المقروءة
+                e.HasIndex(n => new { n.UserId, n.IsRead });
+
+                e.Property(n => n.DedupeKey).HasMaxLength(200);
+
+                // مفتاح منع التكرار: إشعار واحد بس لكل مستخدم بنفس المفتاح
+                // (Index مفلتر عشان الإشعارات اللي ملهاش مفتاح تفضل null ومتتعارضش)
+                e.HasIndex(n => new { n.UserId, n.DedupeKey })
+                 .IsUnique()
+                 .HasFilter("[DedupeKey] IS NOT NULL");
+            });
 
 
             builder.Entity<MealLog>(e =>

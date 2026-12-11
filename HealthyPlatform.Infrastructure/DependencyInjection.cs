@@ -118,6 +118,8 @@ namespace HealthyPlatform.Infrastructure
             services.AddScoped<INotificationService, NotificationService>();
             //
             services.AddHostedService<WaterReminderWorker>();
+            services.AddHostedService<VitalsReminderWorker>();
+            services.AddHostedService<MedicationReminderWorker>();
             //
             services.AddScoped<IDashboardService, DashboardService>();
 

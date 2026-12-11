@@ -14,6 +14,10 @@ namespace HealthyPlatform.Application.DTOs.Notification
         public string Type { get; set; } = default!;
         public bool IsRead { get; set; }
         public string? Link { get; set; }
+
+        // النص الإنجليزي (null للإشعارات القديمة)
+        public string? TitleEn { get; set; }
+        public string? MessageEn { get; set; }
         public DateTime CreatedAt { get; set; }
     }
 }

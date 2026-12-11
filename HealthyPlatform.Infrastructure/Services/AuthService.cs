@@ -489,5 +489,23 @@ namespace HealthyPlatform.Infrastructure.Services
         }
         #endregion
 
+#region ChangePasswordAsync
+        // تغيير كلمة السر: بنتأكد من كلمة السر الحالية الأول، وبعدين بنحفظ الجديدة
+        public async Task<ApiResponse<string>> ChangePasswordAsync(string userId, ChangePasswordDto dto)
+        {
+            var user = await _userManager.FindByIdAsync(userId);
+            if (user == null)
+                return ApiResponse<string>.Failure("المستخدم غير موجود");
+
+            var result = await _userManager.ChangePasswordAsync(user, dto.CurrentPassword, dto.NewPassword);
+
+            if (!result.Succeeded)
+                return ApiResponse<string>.Failure(
+                    result.Errors.Select(e => e.Description).ToList(),
+                    "فشل تغيير كلمة السر");
+
+            return ApiResponse<string>.Success("تم تغيير كلمة السر بنجاح");
+        }
+        #endregion
     }
 }

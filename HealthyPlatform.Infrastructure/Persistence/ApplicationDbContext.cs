@@ -1,5 +1,6 @@
 ﻿using HealthyPlatform.Domain.Entities;
 using HealthyPlatform.Domain.Entities.CardioLog;
+using HealthyPlatform.Domain.Entities.Medical;
 using HealthyPlatform.Domain.Entities.Notification;
 using HealthyPlatform.Domain.Entities.Sleep;
 using HealthyPlatform.Domain.Entities.Water;
@@ -35,6 +36,16 @@ namespace HealthyPlatform.Infrastructure.Persistence
 
         // جدول سجل الأكل اليومي (الأصناف اللي المستخدم علّم عليها "تم الأكل")
         public DbSet<MealLog> MealLogs { get; set; }
+
+        // جداول الجزء الطبي: الضغط والسكر والتاريخ المرضي والأدوية
+        public DbSet<BloodPressureLog> BloodPressureLogs => Set<BloodPressureLog>();
+        public DbSet<BloodSugarLog> BloodSugarLogs => Set<BloodSugarLog>();
+        public DbSet<MedicalHistory> MedicalHistories => Set<MedicalHistory>();
+        public DbSet<Medication> Medications => Set<Medication>();
+        public DbSet<MedicationDose> MedicationDoses => Set<MedicationDose>();
+
+        // جدول سجل الأكل اللي المستخدم بيسجله بنفسه (من بره الخطة)
+        public DbSet<FoodLogEntry> FoodLogEntries => Set<FoodLogEntry>();
         protected override void OnModelCreating(ModelBuilder builder)
         {
             base.OnModelCreating(builder);
@@ -166,6 +177,106 @@ namespace HealthyPlatform.Infrastructure.Persistence
                  .WithMany()
                  .HasForeignKey(m => m.FoodItemId)
                  .OnDelete(DeleteBehavior.Restrict);
+            });
+
+            // ===== الجزء الطبي =====
+
+            builder.Entity<BloodPressureLog>(e =>
+            {
+                e.Property(b => b.UserId).HasMaxLength(450).IsRequired();
+                e.Property(b => b.Note).HasMaxLength(500);
+
+                // Index بيسرع قراءات مستخدم في فترة معينة (وشاشة النهاردة)
+                e.HasIndex(b => new { b.UserId, b.MeasuredAt });
+
+                // لو المستخدم اتمسح، قراءاته بتتمسح معاه
+                e.HasOne<ApplicationUser>()
+                 .WithMany()
+                 .HasForeignKey(b => b.UserId)
+                 .OnDelete(DeleteBehavior.Cascade);
+            });
+
+            builder.Entity<BloodSugarLog>(e =>
+            {
+                e.Property(b => b.UserId).HasMaxLength(450).IsRequired();
+                e.Property(b => b.Note).HasMaxLength(500);
+                e.Property(b => b.Value).HasPrecision(10, 2);
+
+                e.HasIndex(b => new { b.UserId, b.MeasuredAt });
+
+                e.HasOne<ApplicationUser>()
+                 .WithMany()
+                 .HasForeignKey(b => b.UserId)
+                 .OnDelete(DeleteBehavior.Cascade);
+            });
+
+            builder.Entity<MedicalHistory>(e =>
+            {
+                e.Property(h => h.UserId).HasMaxLength(450).IsRequired();
+
+                // قاعدة: صف واحد لكل مستخدم
+                e.HasIndex(h => h.UserId).IsUnique();
+
+                e.HasOne<ApplicationUser>()
+                 .WithMany()
+                 .HasForeignKey(h => h.UserId)
+                 .OnDelete(DeleteBehavior.Cascade);
+            });
+
+            builder.Entity<Medication>(e =>
+            {
+                e.Property(m => m.UserId).HasMaxLength(450).IsRequired();
+                e.Property(m => m.Name).HasMaxLength(150).IsRequired();
+                e.Property(m => m.Dose).HasMaxLength(100).IsRequired();
+                e.Property(m => m.Note).HasMaxLength(500);
+
+                e.HasIndex(m => m.UserId);
+
+                e.HasOne<ApplicationUser>()
+                 .WithMany()
+                 .HasForeignKey(m => m.UserId)
+                 .OnDelete(DeleteBehavior.Cascade);
+
+                // لو الدواء اتمسح، جرعاته بتتمسح معاه
+                e.HasMany(m => m.Doses)
+                 .WithOne(d => d.Medication)
+                 .HasForeignKey(d => d.MedicationId)
+                 .OnDelete(DeleteBehavior.Cascade);
+            });
+
+            builder.Entity<MedicationDose>(e =>
+            {
+                // التاريخ بيتخزن كتاريخ بس من غير ساعة
+                e.Property(d => d.Date).HasColumnType("date");
+                e.Property(d => d.Time).HasMaxLength(5).IsRequired();
+
+                // قاعدة: جرعة واحدة لكل دواء في كل يوم وموعد
+                // (وبيسرّع كمان جلب جرعات دواء في يوم)
+                e.HasIndex(d => new { d.MedicationId, d.Date, d.Time }).IsUnique();
+            });
+
+            builder.Entity<FoodLogEntry>(e =>
+            {
+                e.Property(f => f.UserId).HasMaxLength(450).IsRequired();
+                e.Property(f => f.Meal).HasMaxLength(20).IsRequired();
+                e.Property(f => f.Name).HasMaxLength(150).IsRequired();
+
+                // التاريخ بيتخزن كتاريخ بس من غير ساعة
+                e.Property(f => f.Date).HasColumnType("date");
+
+                // Index بيسرع جلب سجل مستخدم في يوم أو أسبوع
+                e.HasIndex(f => new { f.UserId, f.Date });
+
+                // مينفعش تمسح أكلة لسه ليها سجلات (زي MealLog)
+                e.HasOne(f => f.FoodItem)
+                 .WithMany()
+                 .HasForeignKey(f => f.FoodId)
+                 .OnDelete(DeleteBehavior.Restrict);
+
+                e.HasOne<ApplicationUser>()
+                 .WithMany()
+                 .HasForeignKey(f => f.UserId)
+                 .OnDelete(DeleteBehavior.Cascade);
             });
 
         }

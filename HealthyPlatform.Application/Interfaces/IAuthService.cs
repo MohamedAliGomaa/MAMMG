@@ -21,5 +21,8 @@ namespace HealthyPlatform.Application.Interfaces
 
         Task<ApiResponse<AuthResponseDto>> GoogleLoginAsync(GoogleLoginDto dto);
 
+        // تغيير كلمة السر للمستخدم المسجل دخول
+        Task<ApiResponse<string>> ChangePasswordAsync(string userId, ChangePasswordDto dto);
+
     }
 }

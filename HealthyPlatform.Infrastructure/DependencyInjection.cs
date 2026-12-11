@@ -2,6 +2,7 @@
 using HealthyPlatform.Application.Interfaces.Dashboard;
 using HealthyPlatform.Application.Interfaces.IBlobStorageService;
 using HealthyPlatform.Application.Interfaces.ICardioService;
+using HealthyPlatform.Application.Interfaces.IMedicalService;
 using HealthyPlatform.Application.Interfaces.ISleep;
 using HealthyPlatform.Application.Interfaces.IWater;
 using HealthyPlatform.Application.Interfaces.NotificationService;
@@ -12,6 +13,8 @@ using HealthyPlatform.Infrastructure.Services;
 using HealthyPlatform.Infrastructure.Services.BlobStorageService;
 using HealthyPlatform.Infrastructure.Services.CardioService;
 using HealthyPlatform.Infrastructure.Services.Dashbord;
+using HealthyPlatform.Infrastructure.Services.FoodLog;
+using HealthyPlatform.Infrastructure.Services.Medical;
 using HealthyPlatform.Infrastructure.Services.NotificationService;
 using HealthyPlatform.Infrastructure.Services.Sleep;
 using HealthyPlatform.Infrastructure.Services.Water;
@@ -117,6 +120,16 @@ namespace HealthyPlatform.Infrastructure
             services.AddHostedService<WaterReminderWorker>();
             //
             services.AddScoped<IDashboardService, DashboardService>();
+
+            // الجزء الطبي: الضغط والسكر والتاريخ المرضي والأدوية
+            services.AddScoped<IBloodPressureService, BloodPressureService>();
+            services.AddScoped<IBloodSugarService, BloodSugarService>();
+            services.AddScoped<IMedicalService, MedicalService>();
+            services.AddScoped<IMedicalHistoryService, MedicalHistoryService>();
+            services.AddScoped<IMedicationService, MedicationService>();
+
+            // سجل الأكل
+            services.AddScoped<IFoodLogService, FoodLogService>();
             return services;
 
 

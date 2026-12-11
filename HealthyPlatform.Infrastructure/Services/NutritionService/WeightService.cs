@@ -70,5 +70,33 @@ namespace HealthyPlatform.Infrastructure.Services
         }
         #endregion
 
+#region GetRangeAsync
+        // سجلات الوزن في الفترة: from و to اختياريين، والنتيجة من الأقدم للأحدث
+        public async Task<ApiResponse<List<WeightLogDto>>> GetRangeAsync(string userId, DateTime? from, DateTime? to)
+        {
+            var query = _context.WeightLogs.Where(w => w.UserId == userId);
+
+            if (from.HasValue)
+            {
+                var start = UtcTime.ToUtc(from.Value);
+                query = query.Where(w => w.LoggedAt >= start);
+            }
+
+            if (to.HasValue)
+            {
+                var end = UtcTime.ToUtc(to.Value);
+                query = query.Where(w => w.LoggedAt <= end);
+            }
+
+            var logs = await query.OrderBy(w => w.LoggedAt).ToListAsync();
+
+            return ApiResponse<List<WeightLogDto>>.Success(logs.Select(w => new WeightLogDto
+            {
+                Id = w.Id,
+                WeightKg = w.WeightKg,
+                LoggedAt = w.LoggedAt
+            }).ToList());
+        }
+        #endregion
     }
 }

@@ -180,6 +180,45 @@ first word and `lastName` is the rest.
 * `GET /api/nutrition/entries?date=yyyy-MM-dd` - new endpoint, defaults to today (Egypt time).
 * `DELETE /api/nutrition/entries/{id}` - new endpoint.
 
+### Medications and doses
+
+Marking a dose as taken (`POST /api/medications/{id}/doses`) already worked, but nothing returned
+that state, so the app could not show "taken today" when the user opened it on another device.
+Two reads were added for it. Both are additive: no route was renamed and no field was removed.
+
+* `GET /api/medications/{id}/doses?from=&to=` - **new endpoint**. The doses the user marked as
+  taken for that medication, oldest first. `from` and `to` are `yyyy-MM-dd` and both ends are
+  included, matched on the dose's own day. With neither parameter it returns **today's** doses
+  (Cairo date), not the whole history. `data` is:
+
+  ```json
+  [ { "id": 12, "medicationId": 3, "date": "2026-12-12", "time": "08:00",
+      "takenAt": "2026-12-12T06:02:11Z" } ]
+  ```
+
+  * `date` is the dose's day: the date the client sent when it marked the dose. `time` is the
+    slot `HH:mm` from the medication's `times`. `takenAt` is when the dose was marked, UTC.
+  * One row per medication, day and slot. Marking the same slot again does not add a second row;
+    the POST returns success both times.
+  * `from` later than `to` returns 400 with the envelope. A medication that is not the caller's
+    returns 400 too (`succeeded: false`), the same as the other medication endpoints, so a
+    medication of another user cannot be told apart from a missing one.
+
+* `MedicationDto` gained `takenDoses`, and `GET /api/medications` accepts `?date=yyyy-MM-dd`:
+
+  * `takenDoses` has the shape above and covers **one day**: the requested `date`, or **today in
+    Cairo** when the parameter is not sent. It is `[]` when nothing was taken that day.
+  * Both are additive. The existing fields, the route and the Angular dashboard's call without
+    parameters are unchanged; the dashboard simply receives one more field.
+  * `POST /api/medications` returns `takenDoses: []`, because a medication that was just created
+    has no doses. `PUT /api/medications/{id}` returns today's doses, so a client that replaces its
+    item with the response keeps the taken marks. `POST /api/medications/{id}/doses` returns the
+    doses of **the date that was marked** (not necessarily today), which is the day that response
+    is about.
+
+This change needs **no schema change**: `MedicationDoses` already exists, so no migration was
+added and `docs/AddFlutterApiContract.sql` is unchanged.
+
 ### AI proxy
 
 `/api/ai/**` forwards to the external AI service and returns its body unchanged, so those
@@ -194,6 +233,9 @@ in `swagger.json`. The AI service owns those shapes.
 4. Cardio is stored per session. `GET /api/Cardio/today` is a total over today's sessions,
    `PUT /api/Cardio/today` replaces today's sessions with one, and `GET /api/Cardio/history`
    returns one row per session instead of one per day.
+5. `MedicationDto` carries `takenDoses` (today's doses unless a date is asked for), and
+   `GET /api/medications` takes an optional `date`. Existing clients keep working: the field is
+   new and the parameter is optional.
 
 Nothing was renamed or removed, no route was changed, and JWT bearer auth is untouched.
 
@@ -247,3 +289,7 @@ before. Rows that never had an activity type keep `ActivityType = null`, and the
 `docs/AddFlutterApiContract.sql` is the idempotent script for **all three** migrations (it is the
 full `dotnet ef migrations script --idempotent` output), so one run on `HealthyPlatformDb` brings
 the database up to date.
+
+**The medication dose read change needs no database work.** `MedicationDoses` already existed with
+the index on `(MedicationId, Date, Time)` these reads use, so no migration was added and the SQL
+script above is unchanged (`dotnet ef migrations has-pending-model-changes` reports no changes).

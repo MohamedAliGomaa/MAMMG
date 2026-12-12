@@ -19,17 +19,20 @@ namespace HealthyPlatform.WebAPI.Controllers.Medical
             _medicationService = medicationService;
         }
 
-        // GET /api/medications
+        /// <summary>
+        /// كل أدوية المستخدم. كل دواء بيجي معاه takenDoses: الجرعات اللي اتاخدت في يوم واحد
+        /// (?date=yyyy-MM-dd، ولو مش مبعوت بيرجع جرعات النهاردة بتوقيت مصر).
+        /// </summary>
         [ProducesResponseType(typeof(ApiResponse<List<MedicationDto>>), StatusCodes.Status200OK)]
         [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status400BadRequest)]
         [ProducesResponseType(StatusCodes.Status401Unauthorized)]
         [HttpGet]
-        public async Task<IActionResult> GetAll()
+        public async Task<IActionResult> GetAll([FromQuery] DateTime? date)
         {
             var userId = User.FindFirstValue(ClaimTypes.NameIdentifier);
             if (userId == null) return Unauthorized();
 
-            var result = await _medicationService.GetAllAsync(userId);
+            var result = await _medicationService.GetAllAsync(userId, date);
 
             if (!result.Succeeded) return BadRequest(result);
             return Ok(result);
@@ -95,6 +98,26 @@ namespace HealthyPlatform.WebAPI.Controllers.Medical
             if (userId == null) return Unauthorized();
 
             var result = await _medicationService.LogDoseAsync(userId, id, dto);
+
+            if (!result.Succeeded) return BadRequest(result);
+            return Ok(result);
+        }
+
+        /// <summary>
+        /// جرعات الدواء اللي المستخدم علّم عليها إنه خدها في فترة
+        /// (?from= و ?to= بصيغة yyyy-MM-dd، واليومين داخلين في الفترة)، من الأقدم للأحدث.
+        /// من غير from و to بيرجع جرعات النهاردة (بتوقيت مصر). دواء مش بتاع المستخدم بيرجع 400.
+        /// </summary>
+        [ProducesResponseType(typeof(ApiResponse<List<MedicationDoseDto>>), StatusCodes.Status200OK)]
+        [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status400BadRequest)]
+        [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+        [HttpGet("{id}/doses")]
+        public async Task<IActionResult> GetDoses(int id, [FromQuery] DateTime? from, [FromQuery] DateTime? to)
+        {
+            var userId = User.FindFirstValue(ClaimTypes.NameIdentifier);
+            if (userId == null) return Unauthorized();
+
+            var result = await _medicationService.GetDosesAsync(userId, id, from, to);
 
             if (!result.Succeeded) return BadRequest(result);
             return Ok(result);

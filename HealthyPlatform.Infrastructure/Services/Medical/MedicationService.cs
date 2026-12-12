@@ -18,14 +18,22 @@ namespace HealthyPlatform.Infrastructure.Services.Medical
         }
 
         #region GetAllAsync
-        public async Task<ApiResponse<List<MedicationDto>>> GetAllAsync(string userId)
+        // كل أدوية المستخدم، وكل دواء بيجي معاه الجرعات اللي اتاخدت في يوم واحد بس
+        // (النهاردة بتوقيت مصر لو مفيش تاريخ مبعوت) عشان العميل يعرف يعرض "اتاخدت" ولا لأ
+        public async Task<ApiResponse<List<MedicationDto>>> GetAllAsync(string userId, DateTime? date = null)
         {
+            var day = (date ?? EgyptTime.TodayLocal()).Date;
+
             var medications = await _context.Medications
                 .Where(m => m.UserId == userId)
                 .OrderBy(m => m.Id)
                 .ToListAsync();
 
-            return ApiResponse<List<MedicationDto>>.Success(medications.Select(MapToDto).ToList());
+            // جرعات اليوم المطلوب لكل الأدوية في استعلام واحد (مش استعلام لكل دواء)
+            var dosesByMedication = await GetDosesByMedicationAsync(userId, day, day);
+
+            return ApiResponse<List<MedicationDto>>.Success(
+                medications.Select(m => MapToDto(m, dosesByMedication.GetValueOrDefault(m.Id))).ToList());
         }
         #endregion
 
@@ -49,7 +57,8 @@ namespace HealthyPlatform.Infrastructure.Services.Medical
             _context.Medications.Add(medication);
             await _context.SaveChangesAsync();
 
-            return ApiResponse<MedicationDto>.Success(MapToDto(medication), "تم إضافة الدواء بنجاح");
+            // دواء جديد لسه مفيش جرعة اتاخدت منه، فـ takenDoses فاضية
+            return ApiResponse<MedicationDto>.Success(MapToDto(medication, null), "تم إضافة الدواء بنجاح");
         }
         #endregion
 
@@ -74,7 +83,11 @@ namespace HealthyPlatform.Infrastructure.Services.Medical
 
             await _context.SaveChangesAsync();
 
-            return ApiResponse<MedicationDto>.Success(MapToDto(medication), "تم تعديل الدواء بنجاح");
+            // بنرجّع جرعات النهاردة مع الدواء، عشان العميل اللي بيستبدل الدواء بالرد
+            // ما يفقدش علامة "اتاخدت"
+            var doses = await GetDosesByMedicationAsync(userId, EgyptTime.TodayLocal(), EgyptTime.TodayLocal(), id);
+
+            return ApiResponse<MedicationDto>.Success(MapToDto(medication, doses.GetValueOrDefault(id)), "تم تعديل الدواء بنجاح");
         }
         #endregion
 
@@ -125,7 +138,42 @@ namespace HealthyPlatform.Infrastructure.Services.Medical
                 await _context.SaveChangesAsync();
             }
 
-            return ApiResponse<MedicationDto>.Success(MapToDto(medication), "تم تسجيل الجرعة بنجاح");
+            // الرد بيوصف يوم الجرعة اللي اتعلّمت (مش النهاردة بالضرورة)
+            var doses = await GetDosesByMedicationAsync(userId, date, date, id);
+
+            return ApiResponse<MedicationDto>.Success(MapToDto(medication, doses.GetValueOrDefault(id)), "تم تسجيل الجرعة بنجاح");
+        }
+        #endregion
+
+        #region GetDosesAsync
+        // جرعات دواء واحد في فترة، من الأقدم للأحدث
+        // من غير from و to بنرجع جرعات النهاردة (بتوقيت مصر) زي GET /api/medications
+        public async Task<ApiResponse<List<MedicationDoseDto>>> GetDosesAsync(string userId, int id, DateTime? from, DateTime? to)
+        {
+            var medication = await _context.Medications
+                .FirstOrDefaultAsync(m => m.Id == id && m.UserId == userId);
+
+            if (medication == null)
+                return ApiResponse<List<MedicationDoseDto>>.Failure("الدواء غير موجود");
+
+            DateTime? start = from?.Date;
+            DateTime? end = to?.Date;
+
+            if (start == null && end == null)
+            {
+                var today = EgyptTime.TodayLocal();
+                start = today;
+                end = today;
+            }
+
+            // فترة مقلوبة (البداية بعد النهاية) مش معناها "مفيش جرعات"، فبنرجع خطأ واضح
+            if (start.HasValue && end.HasValue && start.Value > end.Value)
+                return ApiResponse<List<MedicationDoseDto>>.Failure("تاريخ البداية بعد تاريخ النهاية");
+
+            var dosesByMedication = await GetDosesByMedicationAsync(userId, start, end, id);
+            var doses = dosesByMedication.GetValueOrDefault(id) ?? new List<MedicationDose>();
+
+            return ApiResponse<List<MedicationDoseDto>>.Success(doses.Select(MapDoseToDto).ToList());
         }
         #endregion
 
@@ -150,14 +198,59 @@ namespace HealthyPlatform.Infrastructure.Services.Medical
             return true;
         }
 
-        private static MedicationDto MapToDto(Medication medication) => new()
+        // جرعات المستخدم في فترة (اليومين داخلين)، مجمّعة بالدواء ومن الأقدم للأحدث
+        // Date متخزن كتاريخ من غير وقت فبنقارن بالتاريخ مباشرة (نفس أسلوب الكارديو والأكل)
+        private async Task<Dictionary<int, List<MedicationDose>>> GetDosesByMedicationAsync(
+            string userId, DateTime? from, DateTime? to, int? medicationId = null)
+        {
+            // الشرط على UserId من خلال الدواء: كل مستخدم يشوف جرعاته بس
+            var query = _context.MedicationDoses.Where(d => d.Medication.UserId == userId);
+
+            if (medicationId.HasValue)
+                query = query.Where(d => d.MedicationId == medicationId.Value);
+
+            if (from.HasValue)
+            {
+                var start = from.Value.Date;
+                query = query.Where(d => d.Date >= start);
+            }
+
+            if (to.HasValue)
+            {
+                var end = to.Value.Date;
+                query = query.Where(d => d.Date <= end);
+            }
+
+            var doses = await query
+                .OrderBy(d => d.Date)
+                .ThenBy(d => d.Time)
+                .ThenBy(d => d.Id)
+                .ToListAsync();
+
+            return doses
+                .GroupBy(d => d.MedicationId)
+                .ToDictionary(g => g.Key, g => g.ToList());
+        }
+
+        private static MedicationDto MapToDto(Medication medication, List<MedicationDose>? takenDoses) => new()
         {
             Id = medication.Id,
             Name = medication.Name,
             Dose = medication.Dose,
             Times = medication.Times ?? new List<string>(),
             Note = medication.Note,
-            Remind = medication.Remind
+            Remind = medication.Remind,
+            TakenDoses = (takenDoses ?? new List<MedicationDose>()).Select(MapDoseToDto).ToList()
+        };
+
+        private static MedicationDoseDto MapDoseToDto(MedicationDose dose) => new()
+        {
+            Id = dose.Id,
+            MedicationId = dose.MedicationId,
+            Date = dose.Date.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
+            Time = dose.Time,
+            // TakenAt متخزن UTC، والقراءة من الداتابيز بترجع من غير توقيت فبنحدده UTC
+            TakenAt = DateTime.SpecifyKind(dose.TakenAt, DateTimeKind.Utc)
         };
         #endregion
     }

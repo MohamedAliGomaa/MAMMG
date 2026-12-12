@@ -6,7 +6,8 @@ namespace HealthyPlatform.Application.Interfaces.IMedicalService
     // العقد: الأدوية والجرعات
     public interface IMedicationService
     {
-        Task<ApiResponse<List<MedicationDto>>> GetAllAsync(string userId);
+        // يوم واحد بس هو اللي بيتجاب مع كل دواء (takenDoses)، والنهاردة لو مش محدد
+        Task<ApiResponse<List<MedicationDto>>> GetAllAsync(string userId, DateTime? date = null);
 
         Task<ApiResponse<MedicationDto>> CreateAsync(string userId, SaveMedicationDto dto);
 
@@ -16,5 +17,8 @@ namespace HealthyPlatform.Application.Interfaces.IMedicalService
 
         // تعليم جرعة إنها اتاخدت
         Task<ApiResponse<MedicationDto>> LogDoseAsync(string userId, int id, LogDoseDto dto);
+
+        // الجرعات اللي اتاخدت في فترة (from و to اختياريين، والنهاردة لو الاتنين مش مبعوتين)
+        Task<ApiResponse<List<MedicationDoseDto>>> GetDosesAsync(string userId, int id, DateTime? from, DateTime? to);
     }
 }

@@ -9,5 +9,10 @@ namespace HealthyPlatform.Application.DTOs.Medical.Medications
         public List<string> Times { get; set; } = new();
         public string? Note { get; set; }
         public bool Remind { get; set; }
+
+        // الجرعات اللي المستخدم علّم عليها إنه خدها في اليوم اللي الرد متخصّص ليه:
+        // النهاردة (بتوقيت مصر) في GET /api/medications، وتاريخ الجرعة في POST /api/medications/{id}/doses
+        // (فاضية لو مفيش جرعة اتاخدت، أو في دواء لسه بيتضاف)
+        public List<MedicationDoseDto> TakenDoses { get; set; } = new();
     }
 }

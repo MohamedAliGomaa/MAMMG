@@ -3259,6 +3259,17 @@
         "tags": [
           "Medications"
         ],
+        "summary": "كل أدوية المستخدم. كل دواء بيجي معاه takenDoses: الجرعات اللي اتاخدت في يوم واحد\r\n(?date=yyyy-MM-dd، ولو مش مبعوت بيرجع جرعات النهاردة بتوقيت مصر).",
+        "parameters": [
+          {
+            "name": "date",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "date-time"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "description": "OK",
@@ -3638,6 +3649,101 @@
               "text/json": {
                 "schema": {
                   "$ref": "#/components/schemas/MedicationDtoApiResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ObjectApiResponse"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ObjectApiResponse"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ObjectApiResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      },
+      "get": {
+        "tags": [
+          "Medications"
+        ],
+        "summary": "جرعات الدواء اللي المستخدم علّم عليها إنه خدها في فترة\r\n(?from= و ?to= بصيغة yyyy-MM-dd، واليومين داخلين في الفترة)، من الأقدم للأحدث.\r\nمن غير from و to بيرجع جرعات النهاردة (بتوقيت مصر). دواء مش بتاع المستخدم بيرجع 400.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          {
+            "name": "from",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "date-time"
+            }
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "date-time"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/MedicationDoseDtoListApiResponse"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MedicationDoseDtoListApiResponse"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MedicationDoseDtoListApiResponse"
                 }
               }
             }
@@ -7643,6 +7749,65 @@
         },
         "additionalProperties": false
       },
+      "MedicationDoseDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "description": "رقم صف الجرعة.",
+            "format": "int32"
+          },
+          "medicationId": {
+            "type": "integer",
+            "description": "رقم الدواء اللي الجرعة دي بتاعته.",
+            "format": "int32"
+          },
+          "date": {
+            "type": "string",
+            "description": "يوم الجرعة \"yyyy-MM-dd\" (نفس اليوم اللي اتبعت في POST /api/medications/{id}/doses).",
+            "nullable": true
+          },
+          "time": {
+            "type": "string",
+            "description": "موعد الجرعة \"HH:mm\" زي ما هو مسجل في الدواء (مثال: 08:00).",
+            "nullable": true
+          },
+          "takenAt": {
+            "type": "string",
+            "description": "وقت تعليم الجرعة UTC بصيغة ISO 8601 (مثال: 2026-12-12T07:30:00Z).",
+            "format": "date-time"
+          }
+        },
+        "additionalProperties": false,
+        "description": "جرعة اتاخدت: صف لكل يوم وموعد المستخدم علّم عليهم إنه خد الدواء.\r\nعنصر في GET /api/medications/{id}/doses وفي MedicationDto.takenDoses."
+      },
+      "MedicationDoseDtoListApiResponse": {
+        "type": "object",
+        "properties": {
+          "succeeded": {
+            "type": "boolean"
+          },
+          "message": {
+            "type": "string",
+            "nullable": true
+          },
+          "error": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "nullable": true
+          },
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MedicationDoseDto"
+            },
+            "nullable": true
+          }
+        },
+        "additionalProperties": false
+      },
       "MedicationDto": {
         "type": "object",
         "properties": {
@@ -7671,6 +7836,13 @@
           },
           "remind": {
             "type": "boolean"
+          },
+          "takenDoses": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MedicationDoseDto"
+            },
+            "nullable": true
           }
         },
         "additionalProperties": false

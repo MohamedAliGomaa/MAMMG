@@ -102,24 +102,38 @@ Cardio is stored **per session**, one row per session, not one row per day. Two 
 same day are two rows, each with its own type, duration, distance, calories and time (Dec 12
 requirement).
 
-* `POST /api/Cardio` body `{activityType, durationMinutes, distanceKm?, calories?, performedAt}`.
+* `POST /api/Cardio` body
+  `{activityType, durationMinutes, distanceKm?, calories?, activityId?, met?, weightKg?, performedAt}`.
   Response `data` is the created session, with its `id`:
 
   ```json
-  { "id": 41, "activityType": "outdoor", "activityTypeId": 2, "durationMinutes": 15,
-    "distanceKm": 2.0, "calories": 100,
+  { "id": 41, "activityType": "outdoor", "activityTypeId": 2, "activityId": "running",
+    "durationMinutes": 30, "met": 9.8, "weightKg": 78.5, "distanceKm": 5.0, "calories": 350,
     "performedAt": "2026-12-12T05:10:00Z", "date": "2026-12-12", "time": "07:10" }
   ```
 
-  * `activityType` is required. `durationMinutes` 1..600 per session (a day total is not
-    bounded, because it is a sum). `distanceKm` 0..500 and `calories` 0..20000 are optional.
+  * `activityType` is required: the three types are the same in both apps, and walking or
+    running are activities **inside** `outdoor`, carried by `activityId`.
+  * `activityId` is the activity from your catalogue (`walking`, `running`, ...), max 50
+    characters. Optional on input, so the old dashboard keeps working; without it a session is
+    only "outdoor, 30 minutes".
+  * `met` is the metabolic equivalent the calories were calculated with, stored with the session
+    so old calorie numbers do not change when the catalogue changes. `weightKg` is the body
+    weight used for that calculation, optional.
+  * `durationMinutes` 1..600 per session (a day total is not bounded, because it is a sum).
+    `distanceKm` 0..500 and `calories` 0..20000 are optional.
   * `performedAt` is required, ISO 8601 UTC, and must not be in the future (400 otherwise).
   * `date` and `time` are the Cairo date and time of `performedAt`, for display; `performedAt`
     is the stored value.
+  * `activityId`, `met` and `weightKg` are returned by every read that returns sessions
+    (`POST`, `GET /api/Cardio`, `PUT /api/Cardio/{id}`, `DELETE /api/Cardio/{id}` and
+    `GET /api/Cardio/history`), so a session carries its full detail from one device to another.
+    The daily total (`GET /api/Cardio/today`) stays a sum and does not carry them.
 * `GET /api/Cardio?from=&to=` returns every session in the range, oldest first. `from` and `to`
   are `yyyy-MM-dd`, both ends included, matched on the Cairo date. No parameters: every session.
 * `PUT /api/Cardio/{id}` takes the same body as `POST` and **replaces** the session: an optional
-  field sent as `null` is cleared. 400 when the id does not belong to the caller.
+  field sent as `null` is cleared (including `activityId`, `met` and `weightKg`). 400 when the id
+  does not belong to the caller.
 * `DELETE /api/Cardio/{id}` deletes the session and returns the deleted session.
 * `GET /api/Cardio/today` is now the **daily total over today's sessions**: `isDone`,
   `sessionCount`, `durationMinutes` (sum), `distanceKm` (sum, `null` if no session has one),
@@ -135,10 +149,9 @@ requirement).
 * `GET /api/Cardio/weekly` keeps its shape; each day's `durationMinutes` is the sum of that day's
   sessions.
 
-`activityType` still uses the existing `CardioActivityType` enum: `1` Indoor, `2` Outdoor,
-`3` Bodyweight (names or numbers accepted). Walking, running and cycling are not separate values
-yet. If the client needs them as distinct types, the enum can be extended with `4` / `5` / `6`
-(additive, no data change) - tell us which values to add and in which order.
+`activityType` keeps the existing `CardioActivityType` enum: `1` Indoor, `2` Outdoor,
+`3` Bodyweight (names or numbers accepted). The three types stay as they are; walking, running and
+cycling are `activityId` values inside `outdoor`, which is what the `activityId` field is for.
 
 ### Weight
 
@@ -220,6 +233,9 @@ Two migrations:
 2. `AddCardioSessions` - turns `CardioLogs` into one row per session. It adds
    `CardioLogs.PerformedAt` (UTC), drops the unique index on `(UserId, Date)` so a day can hold
    several sessions, and adds an index on `(UserId, PerformedAt)`.
+3. `AddCardioSessionDetails` - adds `CardioLogs.ActivityId` (`nvarchar(50)`), `CardioLogs.Met`
+   (`float`) and `CardioLogs.WeightKg` (`decimal(5,2)`), all nullable. Additive: no row is
+   touched, existing sessions simply have `null` for the three fields until the client sends them.
 
 **What happens to existing cardio rows.** Nothing is deleted or merged. Every existing row stays
 exactly one cardio session and keeps its date and its minutes, distance and calories; it only
@@ -228,6 +244,6 @@ date of the row does not change and it lands in the same day, week and dashboard
 before. Rows that never had an activity type keep `ActivityType = null`, and the API returns
 `activityType: null` for them.
 
-`docs/AddFlutterApiContract.sql` is the idempotent script for **both** migrations (it is the full
-`dotnet ef migrations script --idempotent` output), so one run on `HealthyPlatformDb` brings the
-database up to date.
+`docs/AddFlutterApiContract.sql` is the idempotent script for **all three** migrations (it is the
+full `dotnet ef migrations script --idempotent` output), so one run on `HealthyPlatformDb` brings
+the database up to date.

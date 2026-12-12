@@ -181,6 +181,12 @@ namespace HealthyPlatform.Infrastructure.Persistence
                 // نوع النشاط بيتخزن كرقم (1 Indoor, 2 Outdoor, 3 Bodyweight)
                 e.Property(c => c.ActivityType).HasConversion<int>();
 
+                // النشاط بالتفصيل من كتالوج التطبيق (walking / running / ...) بحد أقصى 50 حرف
+                e.Property(c => c.ActivityId).HasMaxLength(50);
+
+                // الوزن اللي السعرات اتحسبت بيه، بنفس دقة باقي أوزان المشروع
+                e.Property(c => c.WeightKg).HasPrecision(5, 2);
+
             });
 
 

@@ -71,6 +71,10 @@ namespace HealthyPlatform.Infrastructure.Migrations
 
                     SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
 
+                    b.Property<string>("ActivityId")
+                        .HasMaxLength(50)
+                        .HasColumnType("nvarchar(50)");
+
                     b.Property<int?>("ActivityType")
                         .HasColumnType("int");
 
@@ -86,6 +90,9 @@ namespace HealthyPlatform.Infrastructure.Migrations
                     b.Property<int>("DurationMinutes")
                         .HasColumnType("int");
 
+                    b.Property<double?>("Met")
+                        .HasColumnType("float");
+
                     b.Property<DateTime>("PerformedAt")
                         .HasColumnType("datetime2");
 
@@ -93,6 +100,10 @@ namespace HealthyPlatform.Infrastructure.Migrations
                         .IsRequired()
                         .HasMaxLength(450)
                         .HasColumnType("nvarchar(450)");
+
+                    b.Property<decimal?>("WeightKg")
+                        .HasPrecision(5, 2)
+                        .HasColumnType("decimal(5,2)");
 
                     b.HasKey("Id");
 

@@ -32,6 +32,24 @@ namespace HealthyPlatform.Application.DTOs.Cardio
         public int? Calories { get; set; }
 
         /// <summary>
+        /// النشاط بالتفصيل جوه النوع، زي walking أو running (اختياري، بحد أقصى 50 حرف).
+        /// ده اللي بيفرّق "مشي خارجي" عن "جري خارجي" في نفس النوع.
+        /// </summary>
+        [MaxLength(50, ErrorMessage = "معرّف النشاط لازم يكون 50 حرف على الأكثر")]
+        public string? ActivityId { get; set; }
+
+        /// <summary>
+        /// الـ MET اللي السعرات اتحسبت بيه (اختياري، 0 إلى 100). بيتخزن مع الجلسة زي ما هو
+        /// عشان السعرات القديمة متتغيرش لو كتالوج الأنشطة اتعدل.
+        /// </summary>
+        [Range(0, 100, ErrorMessage = "الـ MET لازم يكون بين 0 و100")]
+        public double? Met { get; set; }
+
+        /// <summary>الوزن اللي السعرات اتحسبت بيه بالكيلوجرام (اختياري، 0 إلى 500).</summary>
+        [Range(0, 500, ErrorMessage = "الوزن لازم يكون بين 0 و500 كجم")]
+        public double? WeightKg { get; set; }
+
+        /// <summary>
         /// وقت الجلسة بصيغة ISO 8601 UTC (مثال: 2026-12-12T07:30:00Z). مطلوب، ومينفعش يكون في المستقبل.
         /// </summary>
         [Required(ErrorMessage = "وقت الجلسة مطلوب")]

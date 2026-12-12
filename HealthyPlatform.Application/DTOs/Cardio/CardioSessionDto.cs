@@ -17,8 +17,19 @@ namespace HealthyPlatform.Application.DTOs.Cardio
         /// <summary>رقم نوع النشاط: 1 = indoor، 2 = outdoor، 3 = bodyweight.</summary>
         public int? ActivityTypeId { get; set; }
 
+        /// <summary>
+        /// النشاط بالتفصيل جوه النوع، زي walking أو running (null لو مش مسجل).
+        /// </summary>
+        public string? ActivityId { get; set; }
+
         /// <summary>مدة الجلسة بالدقايق.</summary>
         public int DurationMinutes { get; set; }
+
+        /// <summary>الـ MET اللي السعرات اتحسبت بيه وقت الجلسة (null لو مش مسجل).</summary>
+        public double? Met { get; set; }
+
+        /// <summary>الوزن اللي السعرات اتحسبت بيه بالكيلوجرام (null لو مش مسجل).</summary>
+        public double? WeightKg { get; set; }
 
         /// <summary>المسافة بالكيلومتر (null لو مش مسجلة).</summary>
         public double? DistanceKm { get; set; }

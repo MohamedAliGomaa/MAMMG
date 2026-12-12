@@ -147,8 +147,11 @@ namespace HealthyPlatform.Infrastructure.Services.CardioService
                 ActivityType = c.ActivityType == null
                     ? null
                     : c.ActivityType.Value.ToString().ToLowerInvariant(),
+                ActivityId = c.ActivityId,
                 DistanceKm = c.DistanceKm,
-                Calories = c.Calories
+                Calories = c.Calories,
+                Met = c.Met,
+                WeightKg = c.WeightKg == null ? null : (double?)c.WeightKg.Value
             }).ToList();
 
             return ApiResponse<List<CardioHistoryDto>>.Success(sessions);
@@ -172,6 +175,9 @@ namespace HealthyPlatform.Infrastructure.Services.CardioService
                 Date = EgyptTime.ToLocal(performedAt.Value).Date,          // تاريخ اليوم بتوقيت مصر
                 DurationMinutes = dto.DurationMinutes!.Value,              // متحقق منه في الـ DTO
                 ActivityType = ParseActivityType(dto.ActivityType),
+                ActivityId = NormalizeActivityId(dto.ActivityId),
+                Met = dto.Met,
+                WeightKg = ToWeight(dto.WeightKg),
                 DistanceKm = dto.DistanceKm,
                 Calories = dto.Calories
             };
@@ -215,6 +221,9 @@ namespace HealthyPlatform.Infrastructure.Services.CardioService
             session.Date = EgyptTime.ToLocal(performedAt.Value).Date;
             session.DurationMinutes = dto.DurationMinutes!.Value;
             session.ActivityType = ParseActivityType(dto.ActivityType);
+            session.ActivityId = NormalizeActivityId(dto.ActivityId);
+            session.Met = dto.Met;
+            session.WeightKg = ToWeight(dto.WeightKg);
             session.DistanceKm = dto.DistanceKm;
             session.Calories = dto.Calories;
 
@@ -323,6 +332,20 @@ namespace HealthyPlatform.Infrastructure.Services.CardioService
             return utc;
         }
 
+        // الوزن بيتخزن decimal(5,2) زي باقي أوزان المشروع، فبنقرّبه لرقمين عشريين
+        private static decimal? ToWeight(double? value)
+        {
+            if (value == null) return null;
+            return decimal.Round((decimal)value.Value, 2);
+        }
+
+        // معرّف النشاط من كتالوج التطبيق: بنشيل المسافات الزايدة، وفاضي = مفيش نشاط محدد
+        private static string? NormalizeActivityId(string? value)
+        {
+            if (string.IsNullOrWhiteSpace(value)) return null;
+            return value.Trim();
+        }
+
         // indoor / outdoor / bodyweight (أو 1 / 2 / 3) ← قيمة الـ enum، وأي حاجة تانية بتتجاهل
         private static CardioActivityType? ParseActivityType(string? value)
         {
@@ -347,7 +370,10 @@ namespace HealthyPlatform.Infrastructure.Services.CardioService
                 Id = session.Id,
                 ActivityType = session.ActivityType?.ToString().ToLowerInvariant(),
                 ActivityTypeId = session.ActivityType == null ? null : (int)session.ActivityType.Value,
+                ActivityId = session.ActivityId,
                 DurationMinutes = session.DurationMinutes,
+                Met = session.Met,
+                WeightKg = session.WeightKg == null ? null : (double?)session.WeightKg.Value,
                 DistanceKm = session.DistanceKm,
                 Calories = session.Calories,
                 PerformedAt = DateTime.SpecifyKind(session.PerformedAt, DateTimeKind.Utc),

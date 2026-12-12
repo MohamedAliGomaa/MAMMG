@@ -1493,3 +1493,46 @@ GO
 COMMIT;
 GO
 
+BEGIN TRANSACTION;
+GO
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261212000213_AddCardioSessionDetails'
+)
+BEGIN
+    ALTER TABLE [CardioLogs] ADD [ActivityId] nvarchar(50) NULL;
+END;
+GO
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261212000213_AddCardioSessionDetails'
+)
+BEGIN
+    ALTER TABLE [CardioLogs] ADD [Met] float NULL;
+END;
+GO
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261212000213_AddCardioSessionDetails'
+)
+BEGIN
+    ALTER TABLE [CardioLogs] ADD [WeightKg] decimal(5,2) NULL;
+END;
+GO
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261212000213_AddCardioSessionDetails'
+)
+BEGIN
+    INSERT INTO [__EFMigrationsHistory] ([MigrationId], [ProductVersion])
+    VALUES (N'20261212000213_AddCardioSessionDetails', N'8.0.11');
+END;
+GO
+
+COMMIT;
+GO
+

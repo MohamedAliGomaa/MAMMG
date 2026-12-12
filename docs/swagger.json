@@ -6424,6 +6424,11 @@
             "format": "int32",
             "nullable": true
           },
+          "activityId": {
+            "type": "string",
+            "description": "النشاط بالتفصيل جوه النوع، زي walking أو running (null لو مش مسجل).",
+            "nullable": true
+          },
           "distanceKm": {
             "type": "number",
             "format": "double",
@@ -6432,6 +6437,18 @@
           "calories": {
             "type": "integer",
             "format": "int32",
+            "nullable": true
+          },
+          "met": {
+            "type": "number",
+            "description": "الـ MET اللي السعرات اتحسبت بيه وقت الجلسة (null لو مش مسجل).",
+            "format": "double",
+            "nullable": true
+          },
+          "weightKg": {
+            "type": "number",
+            "description": "الوزن اللي السعرات اتحسبت بيه بالكيلوجرام (null لو مش مسجل).",
+            "format": "double",
             "nullable": true
           }
         },
@@ -6484,10 +6501,27 @@
             "format": "int32",
             "nullable": true
           },
+          "activityId": {
+            "type": "string",
+            "description": "النشاط بالتفصيل جوه النوع، زي walking أو running (null لو مش مسجل).",
+            "nullable": true
+          },
           "durationMinutes": {
             "type": "integer",
             "description": "مدة الجلسة بالدقايق.",
             "format": "int32"
+          },
+          "met": {
+            "type": "number",
+            "description": "الـ MET اللي السعرات اتحسبت بيه وقت الجلسة (null لو مش مسجل).",
+            "format": "double",
+            "nullable": true
+          },
+          "weightKg": {
+            "type": "number",
+            "description": "الوزن اللي السعرات اتحسبت بيه بالكيلوجرام (null لو مش مسجل).",
+            "format": "double",
+            "nullable": true
           },
           "distanceKm": {
             "type": "number",
@@ -6734,6 +6768,28 @@
             "type": "integer",
             "description": "السعرات المحروقة (اختياري، 0 إلى 20000).",
             "format": "int32",
+            "nullable": true
+          },
+          "activityId": {
+            "maxLength": 50,
+            "type": "string",
+            "description": "النشاط بالتفصيل جوه النوع، زي walking أو running (اختياري، بحد أقصى 50 حرف).\r\nده اللي بيفرّق \"مشي خارجي\" عن \"جري خارجي\" في نفس النوع.",
+            "nullable": true
+          },
+          "met": {
+            "maximum": 100,
+            "minimum": 0,
+            "type": "number",
+            "description": "الـ MET اللي السعرات اتحسبت بيه (اختياري، 0 إلى 100). بيتخزن مع الجلسة زي ما هو\r\nعشان السعرات القديمة متتغيرش لو كتالوج الأنشطة اتعدل.",
+            "format": "double",
+            "nullable": true
+          },
+          "weightKg": {
+            "maximum": 500,
+            "minimum": 0,
+            "type": "number",
+            "description": "الوزن اللي السعرات اتحسبت بيه بالكيلوجرام (اختياري، 0 إلى 500).",
+            "format": "double",
             "nullable": true
           },
           "performedAt": {

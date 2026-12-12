@@ -31,6 +31,17 @@ namespace HealthyPlatform.Domain.Entities.CardioLog
         // نوع النشاط (Indoor / Outdoor / Bodyweight) - اختياري عشان السجلات القديمة
         public CardioActivityType? ActivityType { get; set; }
 
+        // النشاط بالتفصيل جوه النوع (زي walking أو running جوه Outdoor)
+        // جاي من كتالوج تطبيق الفلاتر، وبنخزنه زي ما هو عشان الجلسة ترجع زي ما هي على أي جهاز
+        public string? ActivityId { get; set; }
+
+        // الـ MET اللي السعرات اتحسبت بيه وقت الجلسة
+        // بنخزنه مع الجلسة عشان لو الكتالوج اتعدل بعدين السعرات القديمة متتغيرش
+        public double? Met { get; set; }
+
+        // الوزن اللي السعرات اتحسبت بيه (اختياري) - decimal زي باقي أوزان المشروع
+        public decimal? WeightKg { get; set; }
+
         // المسافة بالكيلومتر (اختياري)
         public double? DistanceKm { get; set; }
 

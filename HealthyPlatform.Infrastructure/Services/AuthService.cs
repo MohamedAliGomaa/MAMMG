@@ -6,6 +6,7 @@ using HealthyPlatform.Domain.Entities;
 using HealthyPlatform.Domain.Entities.Auth;
 using HealthyPlatform.Infrastructure.Identity;
 using HealthyPlatform.Infrastructure.Persistence;
+using HealthyPlatform.Infrastructure.Settings;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
@@ -382,12 +383,31 @@ namespace HealthyPlatform.Infrastructure.Services
                 }
 
                 // التحقق من صحة التوكن باستخدام Google
+                //
+                // إصلاح: كان فيه Client ID واحد بس، فأي توكن من عميل تاني كان بيترفض
+                // بـ "Google Token غير صالح أو منتهي الصلاحية" (الرسالة اللي بتطلع
+                // لما الـ aud مش في قائمة الجمهور المسموح).
+                //
+                // دلوقتي بنقبل قائمة: GoogleAuth:ClientId القديم + GoogleAuth:ClientIds،
+                // فالفرونت القديم (Angular) والجديد بيشتغلوا على نفس الـ API.
+                var audiences = GoogleAuthSettings.ResolveClientIds(_configuration);
+
+                // مفيش ولا Client ID متضبط: بنرفض هنا. لازم نرفض قبل ما ننده ValidateAsync،
+                // لأن Google.Apis.Auth بيتخطى التحقق من الـ aud خالص لو القائمة فاضية،
+                // وساعتها أي توكن جوجل من أي تطبيق هيتقبل.
+                if (audiences.Length == 0)
+                {
+                    Console.WriteLine(
+                        "Google login rejected: neither GoogleAuth:ClientId nor GoogleAuth:ClientIds is configured");
+
+                    return ApiResponse<AuthResponseDto>.Failure(
+                        "Google Token غير صالح أو منتهي الصلاحية"
+                    );
+                }
+
                 var settings = new GoogleJsonWebSignature.ValidationSettings
                 {
-                    Audience = new[]
-                    {
-                _configuration["GoogleAuth:ClientId"]!
-            }
+                    Audience = audiences
                 };
 
                 var payload = await GoogleJsonWebSignature.ValidateAsync(

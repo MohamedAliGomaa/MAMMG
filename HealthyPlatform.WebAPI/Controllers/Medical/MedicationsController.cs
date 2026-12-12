@@ -104,6 +104,27 @@ namespace HealthyPlatform.WebAPI.Controllers.Medical
         }
 
         /// <summary>
+        /// إلغاء تعليم جرعة اتسجلت بالغلط (DELETE /api/medications/{id}/doses/{doseId}).
+        /// بيحذف صف الجرعة وبيرجع الدواء بجرعات نفس اليوم بعد الحذف، عشان العميل
+        /// يستبدل الكارت بالرد من غير ما يعمل قراءة تانية. جرعة مش بتاعة المستخدم أو
+        /// مش بتاعة الدواء ده بترجع 400 بنفس الظرف.
+        /// </summary>
+        [ProducesResponseType(typeof(ApiResponse<MedicationDto>), StatusCodes.Status200OK)]
+        [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status400BadRequest)]
+        [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+        [HttpDelete("{id}/doses/{doseId}")]
+        public async Task<IActionResult> DeleteDose(int id, int doseId)
+        {
+            var userId = User.FindFirstValue(ClaimTypes.NameIdentifier);
+            if (userId == null) return Unauthorized();
+
+            var result = await _medicationService.DeleteDoseAsync(userId, id, doseId);
+
+            if (!result.Succeeded) return BadRequest(result);
+            return Ok(result);
+        }
+
+        /// <summary>
         /// جرعات الدواء اللي المستخدم علّم عليها إنه خدها في فترة
         /// (?from= و ?to= بصيغة yyyy-MM-dd، واليومين داخلين في الفترة)، من الأقدم للأحدث.
         /// من غير from و to بيرجع جرعات النهاردة (بتوقيت مصر). دواء مش بتاع المستخدم بيرجع 400.

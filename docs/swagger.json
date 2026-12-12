@@ -1277,7 +1277,7 @@
         "tags": [
           "Auth"
         ],
-        "summary": "تغيير كلمة السر للمستخدم المسجل دخول (بيتأكد من كلمة السر الحالية).\r\n200 بالظرف المعتاد، أو 400 بنفس الظرف لو كلمة السر الحالية غلط.",
+        "summary": "تغيير كلمة السر للمستخدم المسجل دخول (بيتأكد من كلمة السر الحالية).\r\n200 بالظرف المعتاد بس لما كلمة السر تتغير فعلاً؛ كل حالات الفشل بترجع 400 بنفس الظرف\r\n(كلمة السر الحالية غلط، كلمة السر الجديدة مرفوضة من قواعد الحساب، أو الحساب متسجل\r\nبجوجل ومفيش عليه كلمة سر) — مش 200 وجواه فشل.",
         "requestBody": {
           "content": {
             "application/json": {
@@ -2968,6 +2968,87 @@
         }
       }
     },
+    "/api/food-log/{id}": {
+      "delete": {
+        "tags": [
+          "FoodLog"
+        ],
+        "summary": "حذف سجل أكل بالرقم (DELETE /api/food-log/{id}). بيرجع data = true لو اتحذف،\r\nو400 بنفس الظرف لو السجل مش موجود أو مش بتاع المستخدم الحالي.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/BooleanApiResponse"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BooleanApiResponse"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BooleanApiResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ObjectApiResponse"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ObjectApiResponse"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ObjectApiResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/FoodSearch/foods": {
       "get": {
         "tags": [
@@ -3744,6 +3825,96 @@
               "text/json": {
                 "schema": {
                   "$ref": "#/components/schemas/MedicationDoseDtoListApiResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ObjectApiResponse"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ObjectApiResponse"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ObjectApiResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/medications/{id}/doses/{doseId}": {
+      "delete": {
+        "tags": [
+          "Medications"
+        ],
+        "summary": "إلغاء تعليم جرعة اتسجلت بالغلط (DELETE /api/medications/{id}/doses/{doseId}).\r\nبيحذف صف الجرعة وبيرجع الدواء بجرعات نفس اليوم بعد الحذف، عشان العميل\r\nيستبدل الكارت بالرد من غير ما يعمل قراءة تانية. جرعة مش بتاعة المستخدم أو\r\nمش بتاعة الدواء ده بترجع 400 بنفس الظرف.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          {
+            "name": "doseId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/MedicationDtoApiResponse"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MedicationDtoApiResponse"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MedicationDtoApiResponse"
                 }
               }
             }

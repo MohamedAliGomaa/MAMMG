@@ -9,5 +9,8 @@ namespace HealthyPlatform.Application.Interfaces
         Task<ApiResponse<List<FoodLogDto>>> GetRangeAsync(string userId, DateTime? from, DateTime? to);
 
         Task<ApiResponse<FoodLogDto>> LogAsync(string userId, LogFoodLogDto dto);
+
+        // حذف سجل أكل بالرقم: المستخدم يحذف سجله هو بس
+        Task<ApiResponse<bool>> DeleteAsync(string userId, int id);
     }
 }

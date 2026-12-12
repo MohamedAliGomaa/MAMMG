@@ -47,7 +47,26 @@ same email again replaces the code). The client needs a code screen between step
 * `POST /api/Auth/logout` with `{refreshToken}` revokes it and returns **204**.
 * `DELETE /api/Auth/account` with `{password}` deletes the account and all of its data and
   returns **204**. A wrong password returns 400 with the envelope.
-* `POST /api/Auth/change-password` was already implemented and keeps the same envelope.
+* `POST /api/Auth/change-password` was already implemented and keeps the same envelope. Three
+  things were wrong with it and are fixed (Dec 12, second round):
+
+  * A correct current password was rejected when the client sent it with a stray space or a
+    trailing newline (keyboard, autofill, a text field that does not trim). The handler now checks
+    the password exactly as sent and, only if that fails, checks it again without leading and
+    trailing whitespace. A wrong password still fails; a password that really contains edge
+    whitespace still matches on the first check.
+  * An account created with Google has no password on file, and Identity answered any current
+    password with `Incorrect password.`. That account now gets a clear 400 instead: the account
+    is Google-only and there is no password to change.
+  * A new password rejected by the account rules and a wrong current password used to come back
+    with the same `message`. They are now separate: `كلمة السر الحالية غير صحيحة` for a wrong
+    current password, `كلمة السر الجديدة مرفوضة` with the rule errors in `error[]` for a new
+    password that the rules reject.
+
+  **Every failure is 400 with the envelope**, never 200 with `succeeded: false` inside: the action
+  returns `200` only when the password actually changed. (Checked over HTTP: wrong current
+  password 400, current password with a trailing space 200 and the new password works on the next
+  login, new password too short 400, missing field 400.)
 
 ## Enum numbers (confirmed against the code)
 
@@ -180,6 +199,37 @@ first word and `lastName` is the rest.
 * `GET /api/nutrition/entries?date=yyyy-MM-dd` - new endpoint, defaults to today (Egypt time).
 * `DELETE /api/nutrition/entries/{id}` - new endpoint.
 
+### Food log (the two surfaces, and which one to use)
+
+There are two food surfaces and they store different rows:
+
+| Surface | Table | What it is |
+| --- | --- | --- |
+| `GET/POST /api/food-log` | `FoodLogEntries` | A meal the user typed in by hand: name, grams, calories, meal. |
+| `GET/POST /api/nutrition/entries`, `DELETE /api/nutrition/entries/{id}` | `MealLogs` | A food picked from the catalogue (`foodId`), with macros computed per 100 g. |
+
+`DELETE /api/nutrition/entries/{id}` only deletes a catalogue row (`MealLogs`). A hand-typed row
+(`FoodLogEntries`) had no delete at all: `DELETE /api/food-log` answered 405 and
+`DELETE /api/food-log/{id}` answered 404, so the row stayed on the server after the user deleted
+the meal in the app.
+
+* `DELETE /api/food-log/{id}` - **new endpoint**. Deletes one hand-typed food log row and returns
+  `data: true`. The row is matched on its id **and** the caller, so another user's row answers 400
+  `السجل غير موجود` exactly like a row that does not exist. Deleting the same row twice answers
+  400 the second time. `DELETE /api/food-log` (no id) stays **405** on purpose: there is no
+  "delete all my food logs" operation.
+
+**Which one should the client use?** Keep using the surface the row came from: rows created with
+`POST /api/nutrition/entries` are deleted with `DELETE /api/nutrition/entries/{id}`, rows created
+with `POST /api/food-log` are deleted with `DELETE /api/food-log/{id}`. The two ids are different
+rows in different tables and are not interchangeable. Both deletes answer with the same envelope
+and the same `data: true` shape, so the client can handle them the same way.
+
+For **new** work prefer `/api/nutrition/entries`: it is the richer surface (catalogue food, macros
+computed from the food's per-100 g values, `mealType`, `eatenAt`) and it already had a delete.
+`/api/food-log` stays supported for a meal the user types by hand (name, grams, calories), and it
+now has the delete it was missing.
+
 ### Medications and doses
 
 Marking a dose as taken (`POST /api/medications/{id}/doses`) already worked, but nothing returned
@@ -215,6 +265,19 @@ Two reads were added for it. Both are additive: no route was renamed and no fiel
     item with the response keeps the taken marks. `POST /api/medications/{id}/doses` returns the
     doses of **the date that was marked** (not necessarily today), which is the day that response
     is about.
+
+* `DELETE /api/medications/{id}/doses/{doseId}` - **new endpoint**, the undo for a dose marked by
+  mistake. `id` is the medication and `doseId` is the `id` of one row in `takenDoses`, so the
+  client already has both from the card it is showing. It deletes that dose row and returns the
+  medication in the same shape as `POST /api/medications/{id}/doses`, with `takenDoses` for **the
+  day the deleted dose belonged to** (so the card can replace itself from the response).
+
+  * A medication that is not the caller's answers 400 `الدواء غير موجود`; a dose id that is not
+    that medication's answers 400 `الجرعة غير موجودة`. Both use the envelope, so another user's
+    dose cannot be told apart from a missing one.
+  * Deleting the same dose twice answers 400 the second time (the row is gone).
+  * The route is nested on purpose: a dose id alone does not say which medication it belongs to,
+    and the ownership check runs on the medication.
 
 This change needs **no schema change**: `MedicationDoses` already exists, so no migration was
 added and `docs/AddFlutterApiContract.sql` is unchanged.
@@ -293,3 +356,8 @@ the database up to date.
 **The medication dose read change needs no database work.** `MedicationDoses` already existed with
 the index on `(MedicationId, Date, Time)` these reads use, so no migration was added and the SQL
 script above is unchanged (`dotnet ef migrations has-pending-model-changes` reports no changes).
+
+**The second round (food-log delete, dose undo, change-password) needs no database work either.**
+Both deletes remove rows from tables that already exist, and the change-password fix only rewrites
+`AspNetUsers.PasswordHash` through Identity. No migration was added, and
+`docs/AddFlutterApiContract.sql` is unchanged.

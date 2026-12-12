@@ -72,6 +72,24 @@ namespace HealthyPlatform.Infrastructure.Services.FoodLog
         }
         #endregion
 
+        #region DeleteAsync
+        // حذف سجل أكل بالرقم: الشرط على UserId عشان المستخدم يحذف سجله هو بس،
+        // وسجل مش بتاعه بيرجع "غير موجود" (مش بنفرّق بينه وبين سجل مش موجود خالص)
+        public async Task<ApiResponse<bool>> DeleteAsync(string userId, int id)
+        {
+            var entry = await _context.FoodLogEntries
+                .FirstOrDefaultAsync(f => f.Id == id && f.UserId == userId);
+
+            if (entry == null)
+                return ApiResponse<bool>.Failure("السجل غير موجود");
+
+            _context.FoodLogEntries.Remove(entry);
+            await _context.SaveChangesAsync();
+
+            return ApiResponse<bool>.Success(true, "تم حذف السجل بنجاح");
+        }
+        #endregion
+
         #region Helpers
         private static FoodLogDto MapToDto(FoodLogEntry entry) => new()
         {

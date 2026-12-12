@@ -145,6 +145,37 @@ namespace HealthyPlatform.Infrastructure.Services.Medical
         }
         #endregion
 
+        #region DeleteDoseAsync
+        // إلغاء تعليم جرعة: بنحذف صف الجرعة نفسه، فالكارت بيرجع "مش متاخدة"
+        // الشرط على UserId من خلال الدواء: المستخدم يلغي جرعات أدويته هو بس
+        public async Task<ApiResponse<MedicationDto>> DeleteDoseAsync(string userId, int id, int doseId)
+        {
+            var medication = await _context.Medications
+                .FirstOrDefaultAsync(m => m.Id == id && m.UserId == userId);
+
+            if (medication == null)
+                return ApiResponse<MedicationDto>.Failure("الدواء غير موجود");
+
+            var dose = await _context.MedicationDoses
+                .FirstOrDefaultAsync(d => d.Id == doseId && d.MedicationId == id);
+
+            if (dose == null)
+                return ApiResponse<MedicationDto>.Failure("الجرعة غير موجودة");
+
+            // بناخد يوم الجرعة قبل الحذف عشان الرد يوصف نفس اليوم اللي اتشالت منه
+            var date = dose.Date.Date;
+
+            _context.MedicationDoses.Remove(dose);
+            await _context.SaveChangesAsync();
+
+            var doses = await GetDosesByMedicationAsync(userId, date, date, id);
+
+            return ApiResponse<MedicationDto>.Success(
+                MapToDto(medication, doses.GetValueOrDefault(id)),
+                "تم إلغاء تعليم الجرعة بنجاح");
+        }
+        #endregion
+
         #region GetDosesAsync
         // جرعات دواء واحد في فترة، من الأقدم للأحدث
         // من غير from و to بنرجع جرعات النهاردة (بتوقيت مصر) زي GET /api/medications

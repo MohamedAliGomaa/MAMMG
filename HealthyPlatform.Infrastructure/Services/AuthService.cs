@@ -504,18 +504,51 @@ namespace HealthyPlatform.Infrastructure.Services
 
 #region ChangePasswordAsync
         // تغيير كلمة السر: بنتأكد من كلمة السر الحالية الأول، وبعدين بنحفظ الجديدة
+        //
+        // إصلاح: كان بيرجع "Incorrect password." مع كلمة سر صح في تلات حالات:
+        //   1. كلمة السر مبعوتة وفيها مسافة أو سطر جديد على الآخر (كيبورد/autofill)، وIdentity
+        //      بيقارن النص زي ما هو، فبنتأكد من النص زي ما اتبعت وبعدين من النص من غير مسافات.
+        //   2. الحساب متسجل بجوجل ومفيش عليه كلمة سر خالص، فـ UserManager بيرجع PasswordMismatch
+        //      لأي كلمة سر؛ بقى بيقول للمستخدم الحقيقة بدل "كلمة السر غلط".
+        //   3. كلمة السر الجديدة مرفوضة من قواعد Identity، وكان بيرجع نفس رسالة "فشل تغيير
+        //      كلمة السر" بدون تفريق؛ بقى بيرجع رسالة إن الجديدة هي المرفوضة.
         public async Task<ApiResponse<string>> ChangePasswordAsync(string userId, ChangePasswordDto dto)
         {
             var user = await _userManager.FindByIdAsync(userId);
             if (user == null)
-                return ApiResponse<string>.Failure("المستخدم غير موجود");
+                return ApiResponse<string>.Failure("المستخدم غير موجود", "المستخدم غير موجود");
 
-            var result = await _userManager.ChangePasswordAsync(user, dto.CurrentPassword, dto.NewPassword);
+            // حساب جوجل: مفيش كلمة سر متخزنة، فمفيش "كلمة سر حالية" تتأكد أصلاً
+            if (string.IsNullOrEmpty(user.PasswordHash))
+                return ApiResponse<string>.Failure(
+                    "الحساب ده متسجل بجوجل ومفيش عليه كلمة سر، سجّل الدخول بجوجل",
+                    "الحساب ده متسجل بجوجل ومفيش عليه كلمة سر");
+
+            var currentPassword = dto.CurrentPassword;
+
+            // بنقبل كلمة السر زي ما اتبعت، ولو فشلت بنجرب من غير المسافات اللي على الطرفين
+            // (مش بنغيّر كلمة السر المتخزنة، ومش بنقبل كلمة سر غلط: المقارنة بتتعاد بالهاش)
+            if (!await _userManager.CheckPasswordAsync(user, currentPassword))
+            {
+                var trimmed = currentPassword?.Trim();
+
+                if (string.IsNullOrEmpty(trimmed) || trimmed == currentPassword ||
+                    !await _userManager.CheckPasswordAsync(user, trimmed))
+                {
+                    return ApiResponse<string>.Failure(
+                        "كلمة السر الحالية غير صحيحة",
+                        "كلمة السر الحالية غير صحيحة");
+                }
+
+                currentPassword = trimmed;
+            }
+
+            var result = await _userManager.ChangePasswordAsync(user, currentPassword, dto.NewPassword);
 
             if (!result.Succeeded)
                 return ApiResponse<string>.Failure(
                     result.Errors.Select(e => e.Description).ToList(),
-                    "فشل تغيير كلمة السر");
+                    "كلمة السر الجديدة مرفوضة");
 
             return ApiResponse<string>.Success("تم تغيير كلمة السر بنجاح");
         }

@@ -51,5 +51,24 @@ namespace HealthyPlatform.API.Controllers
             if (!result.Succeeded) return BadRequest(result);
             return Ok(result);
         }
+
+        /// <summary>
+        /// حذف سجل أكل بالرقم (DELETE /api/food-log/{id}). بيرجع data = true لو اتحذف،
+        /// و400 بنفس الظرف لو السجل مش موجود أو مش بتاع المستخدم الحالي.
+        /// </summary>
+        [ProducesResponseType(typeof(ApiResponse<bool>), StatusCodes.Status200OK)]
+        [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status400BadRequest)]
+        [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+        [HttpDelete("{id}")]
+        public async Task<IActionResult> Delete(int id)
+        {
+            var userId = User.FindFirstValue(ClaimTypes.NameIdentifier);
+            if (userId == null) return Unauthorized();
+
+            var result = await _foodLogService.DeleteAsync(userId, id);
+
+            if (!result.Succeeded) return BadRequest(result);
+            return Ok(result);
+        }
     }
 }

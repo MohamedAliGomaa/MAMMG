@@ -18,6 +18,9 @@ namespace HealthyPlatform.Application.Interfaces.IMedicalService
         // تعليم جرعة إنها اتاخدت
         Task<ApiResponse<MedicationDto>> LogDoseAsync(string userId, int id, LogDoseDto dto);
 
+        // إلغاء تعليم جرعة (حذف صف الجرعة) عشان العميل يقدر يشيل العلامة
+        Task<ApiResponse<MedicationDto>> DeleteDoseAsync(string userId, int id, int doseId);
+
         // الجرعات اللي اتاخدت في فترة (from و to اختياريين، والنهاردة لو الاتنين مش مبعوتين)
         Task<ApiResponse<List<MedicationDoseDto>>> GetDosesAsync(string userId, int id, DateTime? from, DateTime? to);
     }

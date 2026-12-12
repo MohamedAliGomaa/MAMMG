@@ -68,6 +68,41 @@ same email again replaces the code). The client needs a code screen between step
   password 400, current password with a trailing space 200 and the new password works on the next
   login, new password too short 400, missing field 400.)
 
+## Google sign-in: more than one client ID
+
+`POST /api/Auth/google-login` validated the Google ID token against a single `GoogleAuth:ClientId`.
+The Angular client and the newer client sign in with different Google OAuth client IDs, so every
+token from the newer client was rejected with 400 `Google Token غير صالح أو منتهي الصلاحية` even
+though the token itself was valid: Google.Apis.Auth compares the token's `aud` claim with the one
+configured client ID and throws `InvalidJwtException` when it does not match, and that exception is
+what the endpoint turns into that message.
+
+The endpoint now accepts a **list** of client IDs. The route, the request DTO (`{idToken}`), the
+response shape and every error message are unchanged, so no client change is needed.
+
+Configuration (public values only, no secret):
+
+| Key | Meaning |
+| --- | --- |
+| `GoogleAuth:ClientId` | The old single client ID. Still read exactly as before, and added to the list. |
+| `GoogleAuth:ClientIds` | The list. A JSON array in `appsettings.json`. In Azure App Settings use `GoogleAuth__ClientIds__0`, `GoogleAuth__ClientIds__1`, ...; a single comma-separated value (`GoogleAuth__ClientIds=a,b`) also works. |
+
+The audience a token is checked against is `ClientId` plus every entry of `ClientIds`, with
+whitespace trimmed and duplicates removed, so an id that appears in both keys is only checked
+once. `appsettings.json` now lists both client IDs, so the deployed app accepts both with no App
+Settings step.
+
+**Adding a third client ID later:** append it to the `ClientIds` array in `appsettings.json` (or
+add `GoogleAuth__ClientIds__2` in Azure App Settings) and redeploy. No code change. The app logs
+`Google client IDs loaded: N` at startup, so the deployed count is visible in the log stream.
+
+If neither key has a value the endpoint rejects every token with the same 400 message as before.
+That is deliberate: Google.Apis.Auth skips the audience check entirely when the trusted list is
+empty, which would accept a Google token issued for any application.
+
+`docs/swagger.json` does not change: same path, same DTO, same responses and status codes.
+Regenerating it with the command below produces a byte-identical file.
+
 ## Enum numbers (confirmed against the code)
 
 These are the values stored in the database and returned by the API. They are also published in
@@ -299,6 +334,9 @@ in `swagger.json`. The AI service owns those shapes.
 5. `MedicationDto` carries `takenDoses` (today's doses unless a date is asked for), and
    `GET /api/medications` takes an optional `date`. Existing clients keep working: the field is
    new and the parameter is optional.
+6. `POST /api/Auth/google-login` accepts ID tokens from more than one Google client ID. The
+   request and the response are unchanged; this only widens which tokens are accepted, so the
+   Angular login keeps working exactly as before.
 
 Nothing was renamed or removed, no route was changed, and JWT bearer auth is untouched.
 

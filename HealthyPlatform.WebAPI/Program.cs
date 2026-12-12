@@ -1,6 +1,7 @@
 using HealthyPlatform.Application.Common;
 using HealthyPlatform.Application.Interfaces.NotificationService;
 using HealthyPlatform.Infrastructure;
+using HealthyPlatform.Infrastructure.Settings;
 using HealthyPlatform.WebAPI.Hubs;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.OpenApi.Models;
@@ -30,6 +31,13 @@ Console.WriteLine(
 
 Console.WriteLine(
     $"JWT Key length: {jwtKeyCheck?.Length ?? 0}");
+
+// كام Google Client ID اتقري من الإعدادات (العدد بس، الأسماء مش سر بس مش محتاجينها في اللوج).
+// لو الرقم صفر يبقى google-login هيرفض كل التوكنات، فاللوج هنا بيوري المشكلة بدري.
+var googleClientIds = GoogleAuthSettings.ResolveClientIds(builder.Configuration);
+
+Console.WriteLine(
+    $"Google client IDs loaded: {googleClientIds.Length}");
 
 // Add services to the container.
 

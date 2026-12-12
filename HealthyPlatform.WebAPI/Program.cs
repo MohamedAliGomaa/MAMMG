@@ -1,7 +1,11 @@
-﻿using HealthyPlatform.Application.Interfaces.NotificationService;
+using HealthyPlatform.Application.Common;
+using HealthyPlatform.Application.Interfaces.NotificationService;
 using HealthyPlatform.Infrastructure;
 using HealthyPlatform.WebAPI.Hubs;
+using Microsoft.AspNetCore.Mvc;
 using Microsoft.OpenApi.Models;
+using System.IO;
+using System.Linq;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -29,7 +33,27 @@ Console.WriteLine(
 
 // Add services to the container.
 
-builder.Services.AddControllers();
+// ظرف واحد لكل الأخطاء: نفس شكل الرد (succeeded / message / error / data) لكل 400
+// بما فيها أخطاء التحقق التلقائية من الـ DTOs، عشان العميل يقرا شكل واحد بس
+builder.Services.AddControllers()
+    .ConfigureApiBehaviorOptions(options =>
+    {
+        options.InvalidModelStateResponseFactory = context =>
+        {
+            var errors = context.ModelState
+                .Where(entry => entry.Value != null && entry.Value.Errors.Count > 0)
+                .SelectMany(entry => entry.Value!.Errors.Select(error =>
+                    string.IsNullOrWhiteSpace(error.ErrorMessage)
+                        ? $"{entry.Key} غير صحيح"
+                        : error.ErrorMessage))
+                .ToList();
+
+            var body = ApiResponse<object>.Failure(errors, "بيانات الطلب غير صحيحة");
+
+            return new BadRequestObjectResult(body);
+        };
+    });
+
 // Learn more about configuring Swagger/OpenAPI at https://aka.ms/aspnetcore/swashbuckle
 builder.Services.AddEndpointsApiExplorer();
 
@@ -38,6 +62,21 @@ builder.Services.AddSignalR();
 
 builder.Services.AddSwaggerGen(options =>
 {
+    options.SwaggerDoc("v1", new OpenApiInfo
+    {
+        Title = "HealthyPlatform API",
+        Version = "v1",
+        Description = @"كل ردود الـ endpoints اللي بترجع بيانات بتكون جوه ظرف واحد:
+{ ""succeeded"": bool, ""message"": string, ""error"": string[] | null, ""data"": T | null }.
+
+أخطاء 400 (بما فيها أخطاء التحقق من الحقول) بترجع نفس الظرف بـ succeeded=false و error فيها الرسائل.
+أخطاء 401 (توكن ناقص أو منتهي) بترجع 401 بدون بودي.
+أرقام الـ enums: SleepQuality 1=Poor, 2=Average, 3=Good, 4=Excellent — Gender 1=Male, 2=Female —
+ActivityLevel 1=Sedentary, 2=LightlyActive, 3=ModeratelyActive, 4=VeryActive, 5=ExtraActive —
+Goal 1=WeightLoss, 2=Maintenance, 3=WeightGain — MealType 1=Breakfast, 2=Lunch, 3=Dinner, 4=Snack —
+CardioActivityType 1=Indoor, 2=Outdoor, 3=Bodyweight."
+    });
+
     options.AddSecurityDefinition("Bearer", new OpenApiSecurityScheme
     {
         Name = "Authorization",
@@ -62,6 +101,14 @@ builder.Services.AddSwaggerGen(options =>
             Array.Empty<string>()
         }
     });
+
+    // تعليقات المشاريع (أوصاف الـ endpoints والـ DTOs والـ enums) بتتحول لوصف في الـ swagger.json
+    foreach (var project in new[] { "HealthyPlatform.WebAPI", "HealthyPlatform.Application", "HealthyPlatform.Domain" })
+    {
+        var xmlPath = Path.Combine(AppContext.BaseDirectory, $"{project}.xml");
+        if (File.Exists(xmlPath))
+            options.IncludeXmlComments(xmlPath, includeControllerXmlComments: true);
+    }
 });
 // Register Infrastructure Services (DbContext & Identity)
 builder.Services.AddInfrastructureServices(builder.Configuration);

@@ -1,20 +1,29 @@
-﻿using System;
-using System.Collections.Generic;
 using System.ComponentModel.DataAnnotations;
-using System.Linq;
-using System.Text;
-using System.Threading.Tasks;
 
 namespace HealthyPlatform.Application.DTOs.Cardio
 {
-    // اللي الفرونت بيبعته لما المستخدم يعلّم Done على الكارديو ويختار المدة
-    // التاريخ مش بيتبعت: السيرفر بيحط النهاردة بتوقيت مصر، فمفيش تسجيل لأيام فاتت
+    /// <summary>بودي PUT /api/Cardio/today (upsert لجلسة النهاردة).</summary>
     public class LogCardioDto
     {
-        // مدة الكارديو بالدقايق، من 5 لـ 300
-        // int? عشان لو الفرونت مبعتهاش، الـ [Required] تكتشف وترجع 400
+        /// <summary>مدة الكارديو بالدقايق (5 إلى 300).</summary>
         [Required(ErrorMessage = "مدة الكارديو مطلوبة")]
         [Range(5, 300, ErrorMessage = "مدة الكارديو لازم تكون بين 5 و300 دقيقة")]
         public int? DurationMinutes { get; set; }
+
+        /// <summary>
+        /// نوع النشاط: indoor أو outdoor أو bodyweight (وبيقبل 1 أو 2 أو 3).
+        /// 1 = indoor، 2 = outdoor، 3 = bodyweight.
+        /// </summary>
+        [RegularExpression("^(?i)(indoor|outdoor|bodyweight|1|2|3)$",
+            ErrorMessage = "نوع النشاط لازم يكون indoor أو outdoor أو bodyweight")]
+        public string? ActivityType { get; set; }
+
+        /// <summary>المسافة بالكيلومتر (اختياري، 0 إلى 500).</summary>
+        [Range(0, 500, ErrorMessage = "المسافة لازم تكون بين 0 و500 كم")]
+        public double? DistanceKm { get; set; }
+
+        /// <summary>السعرات المحروقة (اختياري، 0 إلى 20000).</summary>
+        [Range(0, 20000, ErrorMessage = "السعرات لازم تكون بين 0 و20000")]
+        public int? Calories { get; set; }
     }
 }

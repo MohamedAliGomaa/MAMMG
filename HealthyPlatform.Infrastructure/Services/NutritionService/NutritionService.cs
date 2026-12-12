@@ -1,4 +1,4 @@
-﻿using HealthyPlatform.Application.Common;
+using HealthyPlatform.Application.Common;
 using HealthyPlatform.Application.DTOs.Nutrition;
 using HealthyPlatform.Application.Interfaces;
 using HealthyPlatform.Application.Interfaces.NotificationService;
@@ -421,5 +421,135 @@ public class NutritionService : INutritionService
     #endregion
 
 
+
+
+    #region LogEntryAsync
+    // بتسجل وجبة من جدول الأكلات (POST /api/nutrition/entries)
+    // لو نفس الصنف في نفس الوجبة ونفس اليوم مسجل قبل كده، بنحدّث الكمية بدل ما نضيف سطر جديد
+    public async Task<ApiResponse<NutritionEntryResultDto>> LogEntryAsync(string userId, LogNutritionEntryDto dto)
+    {
+        var food = await _context.FoodItems.FirstOrDefaultAsync(f => f.Id == dto.FoodId!.Value);
+        if (food == null)
+            return ApiResponse<NutritionEntryResultDto>.Failure("الأكلة غير موجودة");
+
+        var mealType = ParseMealType(dto.MealType);
+        if (mealType == null)
+            return ApiResponse<NutritionEntryResultDto>.Failure("الوجبة غير صحيحة");
+
+        var eatenAt = dto.EatenAt.HasValue ? dto.EatenAt.Value.UtcDateTime : DateTime.UtcNow;
+        if (eatenAt > DateTime.UtcNow.AddMinutes(1))
+            return ApiResponse<NutritionEntryResultDto>.Failure("وقت الأكل لا يمكن أن يكون في المستقبل");
+
+        // اليوم بتوقيت مصر (زي باقي السجلات)
+        var date = EgyptTime.ToLocal(DateTime.SpecifyKind(eatenAt, DateTimeKind.Utc)).Date;
+
+        var grams = dto.Grams!.Value;
+        var factor = grams / 100.0;   // القيم الغذائية في جدول الأكلات لكل 100 جرام
+
+        var log = await _context.MealLogs.FirstOrDefaultAsync(m =>
+            m.UserId == userId && m.Date == date
+            && m.MealType == mealType.Value && m.FoodItemId == food.Id);
+
+        if (log == null)
+        {
+            log = new MealLog
+            {
+                UserId = userId,
+                Date = date,
+                MealType = mealType.Value,
+                FoodItemId = food.Id
+            };
+            _context.MealLogs.Add(log);
+        }
+
+        log.QuantityInGrams = grams;
+        log.Calories = Math.Round(food.CaloriesPer100g * factor, 1);
+        log.Protein = Math.Round(food.ProteinPer100g * factor, 1);
+        log.Carbs = Math.Round(food.CarbsPer100g * factor, 1);
+        log.Fat = Math.Round(food.FatPer100g * factor, 1);
+        log.EatenAt = eatenAt;
+
+        try
+        {
+            await _context.SaveChangesAsync();
+        }
+        catch (DbUpdateException)
+        {
+            return ApiResponse<NutritionEntryResultDto>.Failure("تعذر تسجيل الوجبة، حاول تاني");
+        }
+
+        return ApiResponse<NutritionEntryResultDto>.Success(MapEntryToDto(log, food), "تم تسجيل الوجبة بنجاح");
+    }
+    #endregion
+
+    #region GetEntriesAsync
+    // بترجع سجلات الأكل في يوم معين (لو مش مبعوت: النهاردة بتوقيت مصر)
+    public async Task<ApiResponse<List<NutritionEntryResultDto>>> GetEntriesAsync(string userId, DateTime? date)
+    {
+        var day = date?.Date ?? EgyptTime.TodayLocal();
+
+        var logs = await _context.MealLogs
+            .Include(m => m.FoodItem)
+            .Where(m => m.UserId == userId && m.Date == day)
+            .OrderBy(m => m.MealType)
+            .ThenBy(m => m.Id)
+            .ToListAsync();
+
+        return ApiResponse<List<NutritionEntryResultDto>>.Success(
+            logs.Select(m => MapEntryToDto(m, m.FoodItem)).ToList());
+    }
+    #endregion
+
+    #region DeleteEntryAsync
+    // بتحذف سجل أكل (DELETE /api/nutrition/entries/{id})
+    public async Task<ApiResponse<bool>> DeleteEntryAsync(string userId, int id)
+    {
+        var log = await _context.MealLogs.FirstOrDefaultAsync(m => m.Id == id && m.UserId == userId);
+        if (log == null)
+            return ApiResponse<bool>.Failure("السجل غير موجود");
+
+        _context.MealLogs.Remove(log);
+        await _context.SaveChangesAsync();
+
+        return ApiResponse<bool>.Success(true, "تم حذف السجل بنجاح");
+    }
+    #endregion
+
+    #region Helpers (entries)
+    // breakfast / lunch / dinner / snack (أو 1 / 2 / 3 / 4) ← قيمة الـ enum
+    private static MealType? ParseMealType(string? value)
+    {
+        if (string.IsNullOrWhiteSpace(value)) return null;
+
+        return value.Trim().ToLowerInvariant() switch
+        {
+            "breakfast" or "1" => MealType.Breakfast,
+            "lunch" or "2" => MealType.Lunch,
+            "dinner" or "3" => MealType.Dinner,
+            "snack" or "4" => MealType.Snack,
+            _ => null
+        };
+    }
+
+    private static NutritionEntryResultDto MapEntryToDto(MealLog log, FoodItem? food) => new()
+    {
+        Id = log.Id,
+        FoodId = log.FoodItemId,
+        FoodName = food?.Name ?? string.Empty,
+        FoodNameAr = food?.NameAr,
+        MealType = log.MealType.ToString().ToLowerInvariant(),
+        MealTypeId = (int)log.MealType,
+        Grams = log.QuantityInGrams,
+        Calories = log.Calories,
+        Protein = log.Protein,
+        Carbs = log.Carbs,
+        Fat = log.Fat,
+        Date = log.Date.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
+        // التواريخ اللي بترجع من الداتابيز بتبقى Unspecified، فبنثبت إنها UTC عشان تطلع بـ Z
+        EatenAt = DateTime.SpecifyKind(
+            log.EatenAt ?? DateTime.SpecifyKind(log.Date, DateTimeKind.Utc),
+            DateTimeKind.Utc)
+    };
+    #endregion
 
 }

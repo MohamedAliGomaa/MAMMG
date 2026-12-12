@@ -1,4 +1,5 @@
 using HealthyPlatform.Application.DTOs.Medical.MedicalHistory;
+using HealthyPlatform.Application.Common;
 using HealthyPlatform.Application.Interfaces.IMedicalService;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -19,6 +20,9 @@ namespace HealthyPlatform.WebAPI.Controllers.Medical
         }
 
         // GET /api/medical-history
+        [ProducesResponseType(typeof(ApiResponse<MedicalHistoryDto>), StatusCodes.Status200OK)]
+        [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status400BadRequest)]
+        [ProducesResponseType(StatusCodes.Status401Unauthorized)]
         [HttpGet]
         public async Task<IActionResult> Get()
         {
@@ -33,6 +37,9 @@ namespace HealthyPlatform.WebAPI.Controllers.Medical
 
         // PUT /api/medical-history
         // بيستبدل القوايم كلها (حساسية / أمراض / عمليات / تاريخ عائلي)
+        [ProducesResponseType(typeof(ApiResponse<MedicalHistoryDto>), StatusCodes.Status200OK)]
+        [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status400BadRequest)]
+        [ProducesResponseType(StatusCodes.Status401Unauthorized)]
         [HttpPut]
         public async Task<IActionResult> Save([FromBody] UpdateMedicalHistoryDto dto)
         {

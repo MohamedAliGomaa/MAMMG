@@ -1,4 +1,5 @@
-﻿using HealthyPlatform.Application.DTOs.Profile;
+using HealthyPlatform.Application.Common;
+using HealthyPlatform.Application.DTOs.Profile;
 using HealthyPlatform.Application.Interfaces;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Http;
@@ -21,7 +22,14 @@ namespace HealthyPlatform.WebAPI.Controllers
         }
 
         #region GetProfile
+        /// <summary>
+        /// الملف الشخصي: الاسم الأول واسم العائلة والإيميل والتليفون وتاريخ الميلاد،
+        /// بالإضافة للطول والوزن الحالي والمستهدف والأهداف اليومية.
+        /// </summary>
         [HttpGet]
+        [ProducesResponseType(typeof(ApiResponse<UserProfileDto>), StatusCodes.Status200OK)]
+        [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status400BadRequest)]
+        [ProducesResponseType(StatusCodes.Status401Unauthorized)]
         public async Task<IActionResult>GetProfile()
         {
             var userId = User.FindFirstValue(ClaimTypes.NameIdentifier);
@@ -40,7 +48,11 @@ namespace HealthyPlatform.WebAPI.Controllers
         #endregion
 
         #region UpdateProfile
+        /// <summary>تعديل بيانات الملف الشخصي (الجنس، الطول، الوزن الحالي والمستهدف، النشاط، الهدف).</summary>
         [HttpPut]
+        [ProducesResponseType(typeof(ApiResponse<UserProfileDto>), StatusCodes.Status200OK)]
+        [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status400BadRequest)]
+        [ProducesResponseType(StatusCodes.Status401Unauthorized)]
         public async Task<IActionResult> UpdateProfile([FromBody] UpdateProfileDto dto )
         {
             var userId = User.FindFirstValue(ClaimTypes.NameIdentifier);

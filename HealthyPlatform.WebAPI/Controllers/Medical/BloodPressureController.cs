@@ -1,4 +1,5 @@
 using HealthyPlatform.Application.DTOs.Medical.BloodPressure;
+using HealthyPlatform.Application.Common;
 using HealthyPlatform.Application.Interfaces.IMedicalService;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -20,6 +21,9 @@ namespace HealthyPlatform.WebAPI.Controllers.Medical
 
         // POST /api/blood-pressure
         // تسجيل قراءة ضغط جديدة
+        [ProducesResponseType(typeof(ApiResponse<BloodPressureDto>), StatusCodes.Status200OK)]
+        [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status400BadRequest)]
+        [ProducesResponseType(StatusCodes.Status401Unauthorized)]
         [HttpPost]
         public async Task<IActionResult> Log([FromBody] LogBloodPressureDto dto)
         {
@@ -35,6 +39,9 @@ namespace HealthyPlatform.WebAPI.Controllers.Medical
 
         // GET /api/blood-pressure?from=&to=
         // قراءات الفترة (الطرفين اختياريين)
+        [ProducesResponseType(typeof(ApiResponse<List<BloodPressureDto>>), StatusCodes.Status200OK)]
+        [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status400BadRequest)]
+        [ProducesResponseType(StatusCodes.Status401Unauthorized)]
         [HttpGet]
         public async Task<IActionResult> GetRange([FromQuery] DateTime? from, [FromQuery] DateTime? to)
         {
@@ -49,6 +56,9 @@ namespace HealthyPlatform.WebAPI.Controllers.Medical
 
         // GET /api/blood-pressure/latest
         // آخر قراءة ضغط
+        [ProducesResponseType(typeof(ApiResponse<BloodPressureDto?>), StatusCodes.Status200OK)]
+        [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status400BadRequest)]
+        [ProducesResponseType(StatusCodes.Status401Unauthorized)]
         [HttpGet("latest")]
         public async Task<IActionResult> GetLatest()
         {

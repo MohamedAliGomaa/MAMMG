@@ -44,7 +44,7 @@ namespace HealthyPlatform.WebAPI.Controllers.Cardio
 
         /// <summary>
         /// تسجيل كارديو النهاردة كرقم واحد (للداشبورد القديم): المدة مطلوبة، ونوع النشاط
-        /// (indoor/outdoor/bodyweight) والمسافة والسعرات اختياريين.
+        /// (indoor/outdoor/bodyweight) ومعرّف النشاط والمسافة والسعرات اختياريين.
         /// بيستبدل كل جلسات النهاردة بجلسة واحدة - العميل الجديد يسجل جلسة جلسة بـ POST /api/Cardio.
         /// </summary>
         [HttpPut("today")]

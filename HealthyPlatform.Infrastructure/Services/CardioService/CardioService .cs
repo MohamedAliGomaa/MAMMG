@@ -57,6 +57,7 @@ namespace HealthyPlatform.Infrastructure.Services.CardioService
                 PerformedAt = DateTime.UtcNow,
                 DurationMinutes = minutes,
                 ActivityType = activityType,
+                ActivityId = NormalizeActivityId(dto.ActivityId),
                 DistanceKm = dto.DistanceKm,
                 Calories = dto.Calories
             });

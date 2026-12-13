@@ -194,9 +194,10 @@ requirement).
   `sessionCount`, `durationMinutes` (sum), `distanceKm` (sum, `null` if no session has one),
   `calories` (sum, `null` if none), and `activityType` / `activityTypeId` only when every session
   of the day has the same type (otherwise `null`).
-* `PUT /api/Cardio/today` body `{durationMinutes, activityType?, distanceKm?, calories?}` is kept
-  for the existing Angular dashboard and now **replaces all of today's sessions with a single
-  one**. `durationMinutes` stays 5..300 here. The Flutter client should not use it; it should use
+* `PUT /api/Cardio/today` body `{durationMinutes, activityType?, activityId?, distanceKm?, calories?}`
+  is kept for the existing Angular dashboard and **replaces all of today's sessions with a single
+  one**. `durationMinutes` stays 5..300 here. Optional `activityId` uses the same field as the session
+  API and is available on session reads, not in the daily total. The Flutter client should use
   `POST /api/Cardio` and `PUT /api/Cardio/{id}`.
 * `DELETE /api/Cardio/today` clears today: it deletes every session of today.
 * `GET /api/Cardio/history?from=&to=` is kept and now returns one row per session with the same

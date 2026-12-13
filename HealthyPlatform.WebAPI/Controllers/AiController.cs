@@ -68,6 +68,66 @@ namespace HealthyPlatform.WebAPI.Controllers
             => ForwardAsync(HttpMethod.Post, "water/predict", cancellationToken: cancellationToken);
         #endregion
 
+        #region Food v1 (photo analysis)
+        // POST /api/ai/v1/food/analyze  (multipart/form-data: image, dish_id, grams, portion_multiplier, plate_diameter_cm, top_k)
+        [ProducesResponseType(typeof(object), StatusCodes.Status200OK)]
+        [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+        [HttpPost("v1/food/analyze")]
+        public Task<IActionResult> AnalyzeFood(CancellationToken cancellationToken)
+            => ForwardAsync(HttpMethod.Post, "v1/food/analyze", cancellationToken: cancellationToken);
+
+        // POST /api/ai/v1/food/recognize  (multipart/form-data: image, top_k)
+        [ProducesResponseType(typeof(object), StatusCodes.Status200OK)]
+        [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+        [HttpPost("v1/food/recognize")]
+        public Task<IActionResult> RecognizeFood(CancellationToken cancellationToken)
+            => ForwardAsync(HttpMethod.Post, "v1/food/recognize", cancellationToken: cancellationToken);
+
+        // POST /api/ai/v1/food/portion  (multipart/form-data: dish_id, grams, portion_multiplier, plate_diameter_cm)
+        [ProducesResponseType(typeof(object), StatusCodes.Status200OK)]
+        [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+        [HttpPost("v1/food/portion")]
+        public Task<IActionResult> EstimateFoodPortion(CancellationToken cancellationToken)
+            => ForwardAsync(HttpMethod.Post, "v1/food/portion", cancellationToken: cancellationToken);
+
+        // GET /api/ai/v1/catalog/dishes?q=&limit=
+        [ProducesResponseType(typeof(object), StatusCodes.Status200OK)]
+        [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+        [HttpGet("v1/catalog/dishes")]
+        public Task<IActionResult> DishCatalog(CancellationToken cancellationToken)
+            => ForwardAsync(HttpMethod.Get, "v1/catalog/dishes", cancellationToken: cancellationToken);
+
+        // GET /api/ai/v1/catalog/dishes/{dishId}?grams=
+        [ProducesResponseType(typeof(object), StatusCodes.Status200OK)]
+        [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+        [HttpGet("v1/catalog/dishes/{dishId}")]
+        public Task<IActionResult> DishDetail(string dishId, CancellationToken cancellationToken)
+            => ForwardAsync(HttpMethod.Get, $"v1/catalog/dishes/{Uri.EscapeDataString(dishId)}", cancellationToken: cancellationToken);
+        #endregion
+
+        #region Water v1
+        // POST /api/ai/v1/water/target
+        [ProducesResponseType(typeof(object), StatusCodes.Status200OK)]
+        [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+        [HttpPost("v1/water/target")]
+        public Task<IActionResult> WaterTarget(CancellationToken cancellationToken)
+            => ForwardAsync(HttpMethod.Post, "v1/water/target", cancellationToken: cancellationToken);
+
+        // POST /api/ai/v1/water/log  (X-User-Id من الـ Token)
+        [ProducesResponseType(typeof(object), StatusCodes.Status200OK)]
+        [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+        [HttpPost("v1/water/log")]
+        public Task<IActionResult> LogWater(CancellationToken cancellationToken)
+            => ForwardAsync(HttpMethod.Post, "v1/water/log", withUserId: true, cancellationToken: cancellationToken);
+
+        // GET /api/ai/v1/water/today?day=YYYY-MM-DD  (X-User-Id من الـ Token)
+        [ProducesResponseType(typeof(object), StatusCodes.Status200OK)]
+        [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+        [HttpGet("v1/water/today")]
+        public Task<IActionResult> WaterToday(CancellationToken cancellationToken)
+            => ForwardAsync(HttpMethod.Get, "v1/water/today", withUserId: true, cancellationToken: cancellationToken);
+        #endregion
+
         #region Voice
         // POST /api/ai/v1/voice/parse
         [ProducesResponseType(typeof(object), StatusCodes.Status200OK)]
@@ -165,6 +225,82 @@ namespace HealthyPlatform.WebAPI.Controllers
         [HttpPost("v1/barcode/lookup")]
         public Task<IActionResult> BarcodeLookup(CancellationToken cancellationToken)
             => ForwardAsync(HttpMethod.Post, "v1/barcode/lookup", cancellationToken: cancellationToken);
+
+        // GET /api/ai/v1/barcode/{barcode}
+        [ProducesResponseType(typeof(object), StatusCodes.Status200OK)]
+        [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+        [HttpGet("v1/barcode/{barcode}")]
+        public Task<IActionResult> BarcodeProduct(string barcode, CancellationToken cancellationToken)
+            => ForwardAsync(HttpMethod.Get, $"v1/barcode/{Uri.EscapeDataString(barcode)}", cancellationToken: cancellationToken);
+        #endregion
+
+        #region Log & progress  (كلها X-User-Id من الـ Token)
+        // POST /api/ai/v1/log/meal
+        [ProducesResponseType(typeof(object), StatusCodes.Status200OK)]
+        [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+        [HttpPost("v1/log/meal")]
+        public Task<IActionResult> LogMeal(CancellationToken cancellationToken)
+            => ForwardAsync(HttpMethod.Post, "v1/log/meal", withUserId: true, cancellationToken: cancellationToken);
+
+        // GET /api/ai/v1/log/day?day=YYYY-MM-DD
+        [ProducesResponseType(typeof(object), StatusCodes.Status200OK)]
+        [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+        [HttpGet("v1/log/day")]
+        public Task<IActionResult> LogDay(CancellationToken cancellationToken)
+            => ForwardAsync(HttpMethod.Get, "v1/log/day", withUserId: true, cancellationToken: cancellationToken);
+
+        // POST /api/ai/v1/log/weight
+        [ProducesResponseType(typeof(object), StatusCodes.Status200OK)]
+        [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+        [HttpPost("v1/log/weight")]
+        public Task<IActionResult> LogWeight(CancellationToken cancellationToken)
+            => ForwardAsync(HttpMethod.Post, "v1/log/weight", withUserId: true, cancellationToken: cancellationToken);
+
+        // POST /api/ai/v1/log/insights
+        [ProducesResponseType(typeof(object), StatusCodes.Status200OK)]
+        [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+        [HttpPost("v1/log/insights")]
+        public Task<IActionResult> LogInsights(CancellationToken cancellationToken)
+            => ForwardAsync(HttpMethod.Post, "v1/log/insights", withUserId: true, cancellationToken: cancellationToken);
+
+        // POST /api/ai/v1/progress/forecast
+        [ProducesResponseType(typeof(object), StatusCodes.Status200OK)]
+        [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+        [HttpPost("v1/progress/forecast")]
+        public Task<IActionResult> ProgressForecast(CancellationToken cancellationToken)
+            => ForwardAsync(HttpMethod.Post, "v1/progress/forecast", withUserId: true, cancellationToken: cancellationToken);
+        #endregion
+
+        #region Plan & swaps
+        // POST /api/ai/v1/plan/targets
+        [ProducesResponseType(typeof(object), StatusCodes.Status200OK)]
+        [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+        [HttpPost("v1/plan/targets")]
+        public Task<IActionResult> PlanTargets(CancellationToken cancellationToken)
+            => ForwardAsync(HttpMethod.Post, "v1/plan/targets", cancellationToken: cancellationToken);
+
+        // POST /api/ai/v1/plan/weekly
+        [ProducesResponseType(typeof(object), StatusCodes.Status200OK)]
+        [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+        [HttpPost("v1/plan/weekly")]
+        public Task<IActionResult> PlanWeekly(CancellationToken cancellationToken)
+            => ForwardAsync(HttpMethod.Post, "v1/plan/weekly", cancellationToken: cancellationToken);
+
+        // POST /api/ai/v1/swaps
+        [ProducesResponseType(typeof(object), StatusCodes.Status200OK)]
+        [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+        [HttpPost("v1/swaps")]
+        public Task<IActionResult> Swaps(CancellationToken cancellationToken)
+            => ForwardAsync(HttpMethod.Post, "v1/swaps", cancellationToken: cancellationToken);
+        #endregion
+
+        #region Meta
+        // GET /api/ai/v1/meta/models
+        [ProducesResponseType(typeof(object), StatusCodes.Status200OK)]
+        [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+        [HttpGet("v1/meta/models")]
+        public Task<IActionResult> MetaModels(CancellationToken cancellationToken)
+            => ForwardAsync(HttpMethod.Get, "v1/meta/models", cancellationToken: cancellationToken);
         #endregion
     }
 }

@@ -3,6 +3,7 @@ using System.Text.Json;
 using HealthyPlatform.Application.Common;
 using HealthyPlatform.Application.Interfaces;
 using HealthyPlatform.Infrastructure.Settings;
+using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 
@@ -94,12 +95,31 @@ namespace HealthyPlatform.Infrastructure.Services.Ai
 
                 return Error(504, "ai_service_timeout", "خدمة الذكاء الاصطناعي اتأخرت في الرد، جرب تاني.");
             }
+            catch (Exception ex) when (IsRequestBodyTooLarge(ex))
+            {
+                // HttpClient can wrap the Kestrel error while copying the incoming stream.
+                _logger.LogInformation("AI proxy request body too large: {Method} {Path}", method.Method, path);
+
+                return Error(StatusCodes.Status413PayloadTooLarge, "request_body_too_large",
+                    "حجم الطلب أكبر من الحد المسموح به.");
+            }
             catch (HttpRequestException ex)
             {
                 _logger.LogError(ex, "AI proxy request failed: {Method} {Path}", method.Method, path);
 
                 return Error(502, "ai_service_unreachable", "مش قادرين نوصل لخدمة الذكاء الاصطناعي دلوقتي.");
             }
+        }
+
+        private static bool IsRequestBodyTooLarge(Exception exception)
+        {
+            for (Exception? current = exception; current != null; current = current.InnerException)
+            {
+                if (current is BadHttpRequestException { StatusCode: StatusCodes.Status413PayloadTooLarge })
+                    return true;
+            }
+
+            return false;
         }
 
         private static AiProxyResult Error(int statusCode, string code, string message)

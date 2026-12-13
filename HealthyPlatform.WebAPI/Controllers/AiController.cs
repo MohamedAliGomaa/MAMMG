@@ -3,6 +3,7 @@ using HealthyPlatform.Application.Interfaces;
 using HealthyPlatform.Infrastructure.Persistence;
 using HealthyPlatform.WebAPI.Filters;
 using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Http.Features;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using System.Security.Claims;
@@ -47,6 +48,17 @@ namespace HealthyPlatform.WebAPI.Controllers
                 return Unauthorized(ApiResponse<object>.Failure(message, message));
             }
 
+            // Reject known oversized bodies before opening a connection to the AI service.
+            var maxBodySize = HttpContext.Features.Get<IHttpMaxRequestBodySizeFeature>()?.MaxRequestBodySize;
+            if (maxBodySize is long limit && Request.ContentLength is long length && length > limit)
+            {
+                return StatusCode(StatusCodes.Status413PayloadTooLarge, new
+                {
+                    error = "request_body_too_large",
+                    message = "حجم الطلب أكبر من الحد المسموح به."
+                });
+            }
+
             var result = await _aiService.ForwardAsync(
                 method,
                 path,
@@ -70,6 +82,7 @@ namespace HealthyPlatform.WebAPI.Controllers
         // POST /api/ai/food/predict  (multipart/form-data: image, portion_multiplier, dish_id_override)
         [ProducesResponseType(typeof(object), StatusCodes.Status200OK)]
         [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+        [ProducesResponseType(StatusCodes.Status413PayloadTooLarge)]
         [HttpPost("food/predict")]
         public Task<IActionResult> PredictFood(CancellationToken cancellationToken)
             => ForwardAsync(HttpMethod.Post, "food/predict", cancellationToken: cancellationToken);
@@ -77,6 +90,7 @@ namespace HealthyPlatform.WebAPI.Controllers
         // POST /api/ai/water/predict
         [ProducesResponseType(typeof(object), StatusCodes.Status200OK)]
         [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+        [ProducesResponseType(StatusCodes.Status413PayloadTooLarge)]
         [HttpPost("water/predict")]
         public Task<IActionResult> PredictWater(CancellationToken cancellationToken)
             => ForwardAsync(HttpMethod.Post, "water/predict", cancellationToken: cancellationToken);
@@ -86,6 +100,7 @@ namespace HealthyPlatform.WebAPI.Controllers
         // POST /api/ai/v1/food/analyze  (multipart/form-data: image, dish_id, grams, portion_multiplier, plate_diameter_cm, top_k)
         [ProducesResponseType(typeof(object), StatusCodes.Status200OK)]
         [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+        [ProducesResponseType(StatusCodes.Status413PayloadTooLarge)]
         [HttpPost("v1/food/analyze")]
         public Task<IActionResult> AnalyzeFood(CancellationToken cancellationToken)
             => ForwardAsync(HttpMethod.Post, "v1/food/analyze", cancellationToken: cancellationToken);
@@ -93,6 +108,7 @@ namespace HealthyPlatform.WebAPI.Controllers
         // POST /api/ai/v1/food/recognize  (multipart/form-data: image, top_k)
         [ProducesResponseType(typeof(object), StatusCodes.Status200OK)]
         [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+        [ProducesResponseType(StatusCodes.Status413PayloadTooLarge)]
         [HttpPost("v1/food/recognize")]
         public Task<IActionResult> RecognizeFood(CancellationToken cancellationToken)
             => ForwardAsync(HttpMethod.Post, "v1/food/recognize", cancellationToken: cancellationToken);
@@ -100,6 +116,7 @@ namespace HealthyPlatform.WebAPI.Controllers
         // POST /api/ai/v1/food/portion  (multipart/form-data: dish_id, grams, portion_multiplier, plate_diameter_cm)
         [ProducesResponseType(typeof(object), StatusCodes.Status200OK)]
         [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+        [ProducesResponseType(StatusCodes.Status413PayloadTooLarge)]
         [HttpPost("v1/food/portion")]
         public Task<IActionResult> EstimateFoodPortion(CancellationToken cancellationToken)
             => ForwardAsync(HttpMethod.Post, "v1/food/portion", cancellationToken: cancellationToken);
@@ -123,6 +140,7 @@ namespace HealthyPlatform.WebAPI.Controllers
         // POST /api/ai/v1/water/target
         [ProducesResponseType(typeof(object), StatusCodes.Status200OK)]
         [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+        [ProducesResponseType(StatusCodes.Status413PayloadTooLarge)]
         [HttpPost("v1/water/target")]
         public Task<IActionResult> WaterTarget(CancellationToken cancellationToken)
             => ForwardAsync(HttpMethod.Post, "v1/water/target", cancellationToken: cancellationToken);
@@ -130,6 +148,7 @@ namespace HealthyPlatform.WebAPI.Controllers
         // POST /api/ai/v1/water/log  (X-User-Id من الـ Token)
         [ProducesResponseType(typeof(object), StatusCodes.Status200OK)]
         [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+        [ProducesResponseType(StatusCodes.Status413PayloadTooLarge)]
         [HttpPost("v1/water/log")]
         public Task<IActionResult> LogWater(CancellationToken cancellationToken)
             => ForwardAsync(HttpMethod.Post, "v1/water/log", withUserId: true, cancellationToken: cancellationToken);
@@ -146,6 +165,7 @@ namespace HealthyPlatform.WebAPI.Controllers
         // POST /api/ai/v1/voice/parse
         [ProducesResponseType(typeof(object), StatusCodes.Status200OK)]
         [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+        [ProducesResponseType(StatusCodes.Status413PayloadTooLarge)]
         [HttpPost("v1/voice/parse")]
         public Task<IActionResult> ParseVoice(CancellationToken cancellationToken)
             => ForwardAsync(HttpMethod.Post, "v1/voice/parse", cancellationToken: cancellationToken);
@@ -160,6 +180,7 @@ namespace HealthyPlatform.WebAPI.Controllers
         // POST /api/ai/v1/log/voice?day=YYYY-MM-DD&dry_run=true  (multipart/form-data: audio)
         [ProducesResponseType(typeof(object), StatusCodes.Status200OK)]
         [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+        [ProducesResponseType(StatusCodes.Status413PayloadTooLarge)]
         [HttpPost("v1/log/voice")]
         public Task<IActionResult> LogVoice(CancellationToken cancellationToken)
             => ForwardAsync(HttpMethod.Post, "v1/log/voice", withUserId: true, cancellationToken: cancellationToken);
@@ -169,6 +190,7 @@ namespace HealthyPlatform.WebAPI.Controllers
         // POST /api/ai/v1/chat
         [ProducesResponseType(typeof(object), StatusCodes.Status200OK)]
         [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+        [ProducesResponseType(StatusCodes.Status413PayloadTooLarge)]
         [HttpPost("v1/chat")]
         public Task<IActionResult> Chat(CancellationToken cancellationToken)
             => ForwardAsync(HttpMethod.Post, "v1/chat", withUserId: true, cancellationToken: cancellationToken);
@@ -176,6 +198,7 @@ namespace HealthyPlatform.WebAPI.Controllers
         // POST /api/ai/v1/chat/welcome
         [ProducesResponseType(typeof(object), StatusCodes.Status200OK)]
         [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+        [ProducesResponseType(StatusCodes.Status413PayloadTooLarge)]
         [HttpPost("v1/chat/welcome")]
         public Task<IActionResult> ChatWelcome(CancellationToken cancellationToken)
             => ForwardAsync(HttpMethod.Post, "v1/chat/welcome", cancellationToken: cancellationToken);
@@ -192,6 +215,7 @@ namespace HealthyPlatform.WebAPI.Controllers
         // POST /api/ai/v1/daily-plan
         [ProducesResponseType(typeof(object), StatusCodes.Status200OK)]
         [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+        [ProducesResponseType(StatusCodes.Status413PayloadTooLarge)]
         [HttpPost("v1/daily-plan")]
         public Task<IActionResult> DailyPlan(CancellationToken cancellationToken)
             => ForwardAsync(HttpMethod.Post, "v1/daily-plan", cancellationToken: cancellationToken);
@@ -199,6 +223,7 @@ namespace HealthyPlatform.WebAPI.Controllers
         // POST /api/ai/v1/labs/read  (multipart/form-data: file, lang, sex)
         [ProducesResponseType(typeof(object), StatusCodes.Status200OK)]
         [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+        [ProducesResponseType(StatusCodes.Status413PayloadTooLarge)]
         [HttpPost("v1/labs/read")]
         public Task<IActionResult> ReadLabs(CancellationToken cancellationToken)
             => ForwardAsync(HttpMethod.Post, "v1/labs/read", cancellationToken: cancellationToken);
@@ -206,6 +231,7 @@ namespace HealthyPlatform.WebAPI.Controllers
         // POST /api/ai/v1/labs/read-text
         [ProducesResponseType(typeof(object), StatusCodes.Status200OK)]
         [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+        [ProducesResponseType(StatusCodes.Status413PayloadTooLarge)]
         [HttpPost("v1/labs/read-text")]
         public Task<IActionResult> ReadLabsText(CancellationToken cancellationToken)
             => ForwardAsync(HttpMethod.Post, "v1/labs/read-text", cancellationToken: cancellationToken);
@@ -213,6 +239,7 @@ namespace HealthyPlatform.WebAPI.Controllers
         // POST /api/ai/v1/vitals/analyze
         [ProducesResponseType(typeof(object), StatusCodes.Status200OK)]
         [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+        [ProducesResponseType(StatusCodes.Status413PayloadTooLarge)]
         [HttpPost("v1/vitals/analyze")]
         public Task<IActionResult> AnalyzeVitals(CancellationToken cancellationToken)
             => ForwardAsync(HttpMethod.Post, "v1/vitals/analyze", cancellationToken: cancellationToken);
@@ -229,6 +256,7 @@ namespace HealthyPlatform.WebAPI.Controllers
         // POST /api/ai/v1/medicines/guide
         [ProducesResponseType(typeof(object), StatusCodes.Status200OK)]
         [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+        [ProducesResponseType(StatusCodes.Status413PayloadTooLarge)]
         [HttpPost("v1/medicines/guide")]
         public Task<IActionResult> MedicineGuide(CancellationToken cancellationToken)
             => ForwardAsync(HttpMethod.Post, "v1/medicines/guide", cancellationToken: cancellationToken);
@@ -236,6 +264,7 @@ namespace HealthyPlatform.WebAPI.Controllers
         // POST /api/ai/v1/barcode/lookup
         [ProducesResponseType(typeof(object), StatusCodes.Status200OK)]
         [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+        [ProducesResponseType(StatusCodes.Status413PayloadTooLarge)]
         [HttpPost("v1/barcode/lookup")]
         public Task<IActionResult> BarcodeLookup(CancellationToken cancellationToken)
             => ForwardAsync(HttpMethod.Post, "v1/barcode/lookup", cancellationToken: cancellationToken);
@@ -252,6 +281,7 @@ namespace HealthyPlatform.WebAPI.Controllers
         // POST /api/ai/v1/log/meal
         [ProducesResponseType(typeof(object), StatusCodes.Status200OK)]
         [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+        [ProducesResponseType(StatusCodes.Status413PayloadTooLarge)]
         [HttpPost("v1/log/meal")]
         public Task<IActionResult> LogMeal(CancellationToken cancellationToken)
             => ForwardAsync(HttpMethod.Post, "v1/log/meal", withUserId: true, cancellationToken: cancellationToken);
@@ -266,6 +296,7 @@ namespace HealthyPlatform.WebAPI.Controllers
         // POST /api/ai/v1/log/weight
         [ProducesResponseType(typeof(object), StatusCodes.Status200OK)]
         [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+        [ProducesResponseType(StatusCodes.Status413PayloadTooLarge)]
         [HttpPost("v1/log/weight")]
         public Task<IActionResult> LogWeight(CancellationToken cancellationToken)
             => ForwardAsync(HttpMethod.Post, "v1/log/weight", withUserId: true, cancellationToken: cancellationToken);
@@ -273,6 +304,7 @@ namespace HealthyPlatform.WebAPI.Controllers
         // POST /api/ai/v1/log/insights
         [ProducesResponseType(typeof(object), StatusCodes.Status200OK)]
         [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+        [ProducesResponseType(StatusCodes.Status413PayloadTooLarge)]
         [HttpPost("v1/log/insights")]
         public Task<IActionResult> LogInsights(CancellationToken cancellationToken)
             => ForwardAsync(HttpMethod.Post, "v1/log/insights", withUserId: true, cancellationToken: cancellationToken);
@@ -280,6 +312,7 @@ namespace HealthyPlatform.WebAPI.Controllers
         // POST /api/ai/v1/progress/forecast
         [ProducesResponseType(typeof(object), StatusCodes.Status200OK)]
         [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+        [ProducesResponseType(StatusCodes.Status413PayloadTooLarge)]
         [HttpPost("v1/progress/forecast")]
         public Task<IActionResult> ProgressForecast(CancellationToken cancellationToken)
             => ForwardAsync(HttpMethod.Post, "v1/progress/forecast", withUserId: true, cancellationToken: cancellationToken);
@@ -289,6 +322,7 @@ namespace HealthyPlatform.WebAPI.Controllers
         // POST /api/ai/v1/plan/targets
         [ProducesResponseType(typeof(object), StatusCodes.Status200OK)]
         [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+        [ProducesResponseType(StatusCodes.Status413PayloadTooLarge)]
         [HttpPost("v1/plan/targets")]
         public Task<IActionResult> PlanTargets(CancellationToken cancellationToken)
             => ForwardAsync(HttpMethod.Post, "v1/plan/targets", cancellationToken: cancellationToken);
@@ -296,6 +330,7 @@ namespace HealthyPlatform.WebAPI.Controllers
         // POST /api/ai/v1/plan/weekly
         [ProducesResponseType(typeof(object), StatusCodes.Status200OK)]
         [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+        [ProducesResponseType(StatusCodes.Status413PayloadTooLarge)]
         [HttpPost("v1/plan/weekly")]
         public Task<IActionResult> PlanWeekly(CancellationToken cancellationToken)
             => ForwardAsync(HttpMethod.Post, "v1/plan/weekly", cancellationToken: cancellationToken);
@@ -303,6 +338,7 @@ namespace HealthyPlatform.WebAPI.Controllers
         // POST /api/ai/v1/swaps
         [ProducesResponseType(typeof(object), StatusCodes.Status200OK)]
         [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+        [ProducesResponseType(StatusCodes.Status413PayloadTooLarge)]
         [HttpPost("v1/swaps")]
         public Task<IActionResult> Swaps(CancellationToken cancellationToken)
             => ForwardAsync(HttpMethod.Post, "v1/swaps", cancellationToken: cancellationToken);

@@ -14,5 +14,8 @@ namespace HealthyPlatform.Application.Interfaces.IMedicalService
 
         // آخر قراءة للمستخدم، وnull لو مفيش
         Task<ApiResponse<BloodPressureDto?>> GetLatestAsync(string userId);
+
+        // حذف قراءة: لازم تكون بتاعة نفس المستخدم
+        Task<ApiResponse<bool>> DeleteAsync(string userId, int id);
     }
 }

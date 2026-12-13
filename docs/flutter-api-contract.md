@@ -218,6 +218,37 @@ cycling are `activityId` values inside `outdoor`, which is what the `activityId`
   active meal plan.
 * `GET /api/Profile` already includes `targetWeightKg`.
 
+### Blood pressure and blood sugar
+
+Both surfaces already returned an `id` on every reading; the delete was the missing piece. The
+two deletes are new and behave exactly like `DELETE /api/weight/{id}`, which the app already
+uses.
+
+* `GET /api/blood-pressure?from=&to=` (both optional, oldest first) returns
+  `[{id, systolic, diastolic, pulse, measuredAt, note}]`. **Every row has `id`** (int).
+* `GET /api/blood-pressure/latest` returns one reading in the same shape, or `data: null`.
+* `GET /api/blood-sugar?from=&to=` returns `[{id, value, unit, context, measuredAt, note}]`,
+  with `unit` as `mg/dL` or `mmol/L` and `context` as `fasting`, `afterMeal` or `random`.
+  **Every row has `id`** (int).
+* `GET /api/blood-sugar/latest` returns one reading in the same shape, or `data: null`.
+* `DELETE /api/blood-pressure/{id}` and `DELETE /api/blood-sugar/{id}` - **new endpoints**.
+  Auth is the same bearer token as the reads, and a reading can only be deleted by the user who
+  owns it. The response is the weight delete's response, not a 204:
+
+  ```json
+  { "succeeded": true, "message": "تم حذف قراءة الضغط بنجاح", "error": null, "data": true }
+  ```
+
+  **200** with that body when the reading was deleted. **400** with
+  `{"succeeded": false, "message": "حدث خطأ اثناء معالجة الطلب", "error": ["السجل غير موجود"], "data": false}`
+  when the id does not exist **or belongs to another user** - the two cases are deliberately
+  indistinguishable, the same way weight and medications answer. **401** with no body when the
+  token is missing, invalid or expired.
+
+  Deleting the same reading twice answers 400 the second time, because the row is gone. Nothing
+  else is derived from a blood pressure or blood sugar reading, so no profile or goal is
+  recalculated and **no migration is needed**: the two tables already exist and no column changed.
+
 ### Profile
 
 `GET /api/Profile` now also returns `firstName`, `lastName`, `phoneNumber` and `dateOfBirth`.

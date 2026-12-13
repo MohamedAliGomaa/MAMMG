@@ -11,5 +11,8 @@ namespace HealthyPlatform.Application.Interfaces.IMedicalService
         Task<ApiResponse<List<BloodSugarDto>>> GetRangeAsync(string userId, DateTime? from, DateTime? to);
 
         Task<ApiResponse<BloodSugarDto?>> GetLatestAsync(string userId);
+
+        // حذف قراءة: لازم تكون بتاعة نفس المستخدم
+        Task<ApiResponse<bool>> DeleteAsync(string userId, int id);
     }
 }

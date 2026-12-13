@@ -72,6 +72,22 @@ namespace HealthyPlatform.Infrastructure.Services.Medical
         }
         #endregion
 
+        #region DeleteAsync
+        // حذف قراءة سكر: البحث بالـ id ومعاه UserId، فقراءة حد تاني بترجع "السجل غير موجود"
+        // ونفس سلوك DELETE /api/weight/{id} بالظبط
+        public async Task<ApiResponse<bool>> DeleteAsync(string userId, int id)
+        {
+            var log = await _context.BloodSugarLogs.FirstOrDefaultAsync(b => b.UserId == userId && b.Id == id);
+            if (log == null)
+                return ApiResponse<bool>.Failure("السجل غير موجود");
+
+            _context.BloodSugarLogs.Remove(log);
+            await _context.SaveChangesAsync();
+
+            return ApiResponse<bool>.Success(true, "تم حذف قراءة السكر بنجاح");
+        }
+        #endregion
+
         #region Helpers
         // الفرونت بيبعت الوحدة كنص: mg/dL أو mmol/L
         private static BloodSugarUnit ParseUnit(string unit) =>

@@ -70,5 +70,28 @@ namespace HealthyPlatform.WebAPI.Controllers.Medical
             if (!result.Succeeded) return BadRequest(result);
             return Ok(result);
         }
+
+        // DELETE /api/blood-pressure/{id}
+        // حذف قراءة ضغط للمستخدم الحالي
+        /// <summary>حذف قراءة ضغط.</summary>
+        /// <remarks>
+        /// نفس سلوك DELETE /api/weight/{id} بالظبط: 200 بالظرف وفي data القيمة true،
+        /// و400 بـ succeeded = false لو القراءة مش موجودة أو بتاعة مستخدم تاني.
+        /// </remarks>
+        /// <param name="id">رقم القراءة اللي راجع في id من GET /api/blood-pressure.</param>
+        [ProducesResponseType(typeof(ApiResponse<bool>), StatusCodes.Status200OK)]
+        [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status400BadRequest)]
+        [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+        [HttpDelete("{id}")]
+        public async Task<IActionResult> Delete(int id)
+        {
+            var userId = User.FindFirstValue(ClaimTypes.NameIdentifier);
+            if (userId == null) return Unauthorized();
+
+            var result = await _bloodPressureService.DeleteAsync(userId, id);
+
+            if (!result.Succeeded) return BadRequest(result);
+            return Ok(result);
+        }
     }
 }

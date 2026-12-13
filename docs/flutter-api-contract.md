@@ -1,7 +1,8 @@
 # HealthyPlatform API - contract for the Flutter client (HealthyLife)
 
 This document records the decisions behind the changes made for the Flutter team's request
-(Dec 12, 2026). The machine-readable contract is `docs/swagger.json`.
+(Dec 12, 2026) and its follow-up (Dec 13, 2026). The machine-readable contract is
+`docs/swagger.json`.
 
 ## The one response envelope
 
@@ -323,6 +324,204 @@ added and `docs/AddFlutterApiContract.sql` is unchanged.
 responses are **not** wrapped in the envelope and their schemas are declared as free-form objects
 in `swagger.json`. The AI service owns those shapes.
 
+What the proxy does on every route:
+
+* adds `X-API-Key` from the server settings. The key never leaves the server and the client never
+  sends it.
+* sets `X-User-Id` from the caller's JWT (`ClaimTypes.NameIdentifier`), and only on the routes
+  marked *user log* below. The client cannot choose it.
+* forwards the body as raw bytes with the client's own `Content-Type` (multipart boundary
+  included) and `Content-Length`. A form is never parsed and rebuilt on our side.
+* forwards the query string unchanged, so `?day=`, `?dry_run=`, `?q=` and friends reach the AI
+  service exactly as the client sent them.
+* returns the AI service's status code and body as they are, so its 400/422/503 arrive unwrapped.
+
+#### Routes it covers
+
+Every route below exists in the AI service; none of them is invented on our side.
+
+| our route (under `/api/ai`) | upstream route | method | body | notes |
+|---|---|---|---|---|
+| `/v1/food/analyze` | `/v1/food/analyze` | POST | multipart | **new** |
+| `/v1/food/recognize` | `/v1/food/recognize` | POST | multipart | **new** |
+| `/v1/food/portion` | `/v1/food/portion` | POST | multipart | **new** |
+| `/v1/catalog/dishes` | `/v1/catalog/dishes` | GET | - | **new** |
+| `/v1/catalog/dishes/{dishId}` | `/v1/catalog/dishes/{dish_id}` | GET | - | **new**, `?grams=` |
+| `/v1/water/target` | `/v1/water/target` | POST | JSON | **new** |
+| `/v1/water/log` | `/v1/water/log` | POST | JSON | **new**, user log |
+| `/v1/water/today` | `/v1/water/today` | GET | - | **new**, user log, `?day=` |
+| `/v1/log/voice` | `/v1/log/voice` | POST | multipart | user log, `?day=` `?dry_run=` |
+| `/v1/log/meal` | `/v1/log/meal` | POST | JSON | **new**, user log |
+| `/v1/log/day` | `/v1/log/day` | GET | - | **new**, user log, `?day=` |
+| `/v1/log/weight` | `/v1/log/weight` | POST | JSON | **new**, user log |
+| `/v1/log/insights` | `/v1/log/insights` | POST | JSON | **new**, user log |
+| `/v1/progress/forecast` | `/v1/progress/forecast` | POST | JSON | **new**, user log |
+| `/v1/plan/targets` | `/v1/plan/targets` | POST | JSON | **new** |
+| `/v1/plan/weekly` | `/v1/plan/weekly` | POST | JSON | **new** |
+| `/v1/swaps` | `/v1/swaps` | POST | JSON | **new** |
+| `/v1/voice/parse` | `/v1/voice/parse` | POST | JSON (text) | text in, no audio |
+| `/v1/voice/status` | `/v1/voice/status` | GET | - | |
+| `/v1/chat` | `/v1/chat` | POST | JSON | user log |
+| `/v1/chat/welcome` | `/v1/chat/welcome` | POST | JSON | |
+| `/v1/chat/topics` | `/v1/chat/topics` | GET | - | |
+| `/v1/daily-plan` | `/v1/daily-plan` | POST | JSON | |
+| `/v1/labs/read` | `/v1/labs/read` | POST | multipart | |
+| `/v1/labs/read-text` | `/v1/labs/read-text` | POST | JSON | |
+| `/v1/vitals/analyze` | `/v1/vitals/analyze` | POST | JSON | |
+| `/v1/medicines/needs` | `/v1/medicines/needs` | GET | - | |
+| `/v1/medicines/guide` | `/v1/medicines/guide` | POST | JSON | |
+| `/v1/barcode/lookup` | `/v1/barcode/lookup` | POST | JSON | |
+| `/v1/barcode/{barcode}` | `/v1/barcode/{barcode}` | GET | - | **new** |
+| `/v1/meta/models` | `/v1/meta/models` | GET | - | **new** |
+| `/food/predict` | `/food/predict` | POST | multipart | legacy shape |
+| `/water/predict` | `/water/predict` | POST | JSON | legacy shape |
+
+Not proxied on purpose: the AI service's own `/health` (its liveness probe, not a client API) and
+its `/docs` (its Swagger UI).
+
+#### Voice log: `POST /api/ai/v1/log/voice`
+
+The multipart field that carries the clip is named **`audio`**, and `day` and `dry_run` are
+**query parameters**, not form fields. That is how the AI service declares them, so send them in
+the URL:
+
+```
+POST /api/ai/v1/log/voice?dry_run=true&day=2026-12-13
+Authorization: Bearer <access token>
+Content-Type: multipart/form-data; boundary=...
+
+--boundary
+Content-Disposition: form-data; name="audio"; filename="clip.m4a"
+Content-Type: audio/mp4
+
+<bytes>
+--boundary--
+```
+
+* A `dry_run` sent as a **form field is ignored** by the AI service, and the entry is written.
+  This is the one mistake to avoid: put `dry_run` in the query string.
+* `dry_run=true` writes nothing and returns `logged: null` plus the transcription and the parsed
+  entry, which is what the "I heard: half a plate of koshari, 278 kcal. Confirm?" screen needs.
+* `dry_run=false` (the default) writes the meal or the water entry into the AI service's log for
+  the caller's `X-User-Id` and returns it under `logged`.
+* `parsed.needs_clarification` or `parsed.action == "unknown"` also returns `logged: null` without
+  writing, with `dry_run` false: there was nothing to write.
+* Accepted audio: wav, mp3, m4a, ogg, webm, up to 10 MB. The service reads the container from the
+  bytes, so a wrong `Content-Type` still works. Bigger than 10 MB answers 413; a clip it cannot
+  decode answers 400; ASR not configured on the host answers 503.
+* A clip is transcribed by the AI service; it can take a few seconds. Our proxy's own timeout is
+  180 s, so a slow clip is not cut off by us.
+
+Example response for `?dry_run=true` with a 2.4 s clip saying "اكلت نص طبق كشري":
+
+```json
+{
+  "transcription": {
+    "text": "اكلت نص طبق كشري",
+    "backend": "faster_whisper",
+    "model": "openai/whisper-small",
+    "language": "ar",
+    "audio_seconds": 2.4
+  },
+  "parsed": {
+    "action": "meal",
+    "dish_id": "koshari",
+    "dish_name": "Koshari",
+    "grams": 250.0,
+    "ml": null,
+    "quantity_source": "spoken",
+    "quantity_basis": "قال: نص طبق",
+    "quantity_is_estimate": false,
+    "confidence": 0.85,
+    "needs_clarification": false,
+    "message_ar": "سجلت كشري 250 جرام.",
+    "message_en": "Logged Koshari, 250 g.",
+    "matched": ["koshari", "نص طبق"],
+    "nutrition": {"grams": 250.0, "kcal": 277.5, "protein_g": 11.2, "carbs_g": 47.5,
+                   "fat_g": 5.5, "fiber_g": 6.2, "sugar_g": 5.0, "sodium_mg": 650.0},
+    "items": [{"dish_id": "koshari", "dish_name": "Koshari", "dish_name_ar": "كشري",
+               "grams": 250.0, "quantity_source": "spoken", "quantity_basis": "قال: نص طبق",
+               "quantity_is_estimate": false, "nutrition": {"grams": 250.0, "kcal": 277.5,
+               "protein_g": 11.2, "carbs_g": 47.5, "fat_g": 5.5, "fiber_g": 6.2,
+               "sugar_g": 5.0, "sodium_mg": 650.0}}],
+    "totals": {"grams": 250.0, "kcal": 277.5, "protein_g": 11.2, "carbs_g": 47.5,
+               "fat_g": 5.5, "fiber_g": 6.2, "sugar_g": 5.0, "sodium_mg": 650.0}
+  },
+  "logged": null
+}
+```
+
+`parsed` is the AI service's real output for that sentence. `transcription` comes from whatever
+ASR backend the host runs, so `backend` and `model` vary with its configuration. With
+`dry_run=false` the same body comes back with `logged` filled in:
+
+```json
+"logged": {"type": "meal", "entry": {...}, "entries": [{...}],
+           "day_totals": {"kcal": 277.5, "protein_g": 11.2, "water_ml": 0, "meals": 1, "day": "2026-12-13"}}
+```
+
+A water sentence returns `"logged": {"type": "water", "ml": 500, "day_total_ml": 1500}`. One
+sentence can name several foods; every one of them is in `parsed.items` and in `logged.entries`.
+
+#### Chat: the `today` object is not part of the AI service's contract
+
+`POST /api/ai/v1/chat` accepts `message`, `lang`, `profile`, `include_log_context` and `history`.
+It has **no** `today` field: the AI service ignores unknown fields instead of rejecting them, so a
+`today` object is dropped on arrival and cannot change the reply. Our proxy does not read the chat
+body at all (it forwards the bytes), so nothing is lost on this side. Sending `today` is harmless
+but has no effect.
+
+The chat reads the caller's day from the AI service's **own** log, keyed by the `X-User-Id` our
+proxy sets from the JWT, when `include_log_context` is true. For the coach to see the user's day,
+the entries have to be in that log: write them through `/api/ai/v1/water/log`, `/api/ai/v1/log/meal`
+or `/api/ai/v1/log/voice`. Rows in the app's own Azure SQL tables are not visible to it.
+
+For a personal water number the request needs `profile` with at least `weight_kg` (and
+`age_years`, `sex`); without it the answer is the general reference figure (about 2.0 to 2.5 L of
+total water a day), which is the "generic target" the Flutter team saw. With `profile` the reply
+is built from the AI service's water model and `grounding.water_target` carries the number.
+
+```json
+{"message": "المية بتاعتي كام؟", "include_log_context": true,
+ "profile": {"weight_kg": 82, "age_years": 22, "sex": "male"}}
+```
+
+#### Food routes
+
+All three take `multipart/form-data` and the photo field is named **`image`** (JPG, PNG or WebP,
+max 12 MB).
+
+| route | fields | returns |
+|---|---|---|
+| `/v1/food/analyze` | `image` (required), `dish_id`, `grams`, `portion_multiplier` (0.25-4), `plate_diameter_cm` (10-60), `top_k` (1-5, default 3) | the full analysis: `status`, `dish`, `confidence`, `portion`, `nutrition`, `health`, `warnings`, `swaps`, `candidates`, `provenance` |
+| `/v1/food/recognize` | `image` (required), `top_k` (1-10, default 5) | `candidates` and `model` only, no nutrition: the cheap call for the camera screen |
+| `/v1/food/portion` | `dish_id` (required), `grams`, `portion_multiplier`, `plate_diameter_cm` | `dish_id`, `grams`, `method`, `confidence`, `note`, `nutrition` |
+
+`status` is what the app branches on: `ok`, `unsure`, `ambiguous`, `not_food` or `corrected`.
+The last three mean "ask the user to pick or retake" and come with `confirmation_ar` /
+`confirmation_en`. A photo endpoint answers 503 when the host has no vision model loaded, and 422
+for a `dish_id` that is not in the catalog.
+
+#### Water target and weekly plan
+
+`POST /api/ai/v1/water/target` takes `weight_kg` and `age_years` (both required) plus optional
+`sex`, `height_cm`, `activity_minutes`, `activity_intensity`, `steps`, `temperature_c`,
+`humidity_pct`, `altitude_m`, `pregnant`, `lactating`, `high_protein`, `high_fiber`,
+`kidney_disease`, `heart_failure`, `recent_intake_l_per_day`, `urine_color`. It returns
+`drinking_water_l`, `total_water_l`, `range_l`, `components[]`, `assumptions`, `cautions`,
+`adherence`, `references` and `status` (`ok` or `consult_clinician`).
+
+`POST /api/ai/v1/plan/weekly` takes the `/v1/plan/targets` fields (`weight_kg`, `height_cm`,
+`age_years` required; `sex`, `activity_level`, `goal`) plus `days` (1-14), `pattern`
+(`standard` or `ramadan`), `vegetarian`, `avoid_fried`, `no_dairy`, `dislikes[]`, `budget` and
+`seed`, and returns the plan with its targets.
+
+#### No database change
+
+The proxy stores nothing: every row it writes lands in the AI service's own store. These routes
+add no table and no column on our side, so **no migration** was added and
+`docs/AddFlutterApiContract.sql` is unchanged.
+
 ## Behaviour changes to be aware of
 
 1. `POST /api/Water` returns the created row plus the summary instead of only the summary.
@@ -337,6 +536,10 @@ in `swagger.json`. The AI service owns those shapes.
 6. `POST /api/Auth/google-login` accepts ID tokens from more than one Google client ID. The
    request and the response are unchanged; this only widens which tokens are accepted, so the
    Angular login keeps working exactly as before.
+7. The AI proxy now covers every route the AI service exposes: the three food analysis routes,
+   water target/log/today, the log and progress routes, plan targets/weekly/swaps, the dish
+   catalog, barcode by code and meta models. The routes that were already there are untouched,
+   and nothing was renamed or removed.
 
 Nothing was renamed or removed, no route was changed, and JWT bearer auth is untouched.
 

@@ -57,6 +57,13 @@ namespace HealthyPlatform.API.Controllers
         }
 
         /// <summary>تعديل سجل وزن موجود.</summary>
+        /// <remarks>
+        /// البودي: { "weightKg": 78.5 }. الرد 200 بالظرف وفي data السجل بعد التعديل.
+        /// 400 بـ succeeded = false لو السجل مش موجود أو بتاع مستخدم تاني.
+        /// لو السجل المعدّل هو الأحدث، البروفايل وأهداف المياه والسعرات وخطة الوجبات بيتحسبوا من جديد.
+        /// </remarks>
+        /// <param name="id">رقم السجل اللي راجع في id من GET /api/weight.</param>
+        /// <param name="dto">الوزن الجديد في weightKg.</param>
         [HttpPut("{id}")]
         [ProducesResponseType(typeof(ApiResponse<WeightLogDto>), StatusCodes.Status200OK)]
         [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status400BadRequest)]
@@ -73,6 +80,12 @@ namespace HealthyPlatform.API.Controllers
         }
 
         /// <summary>حذف سجل وزن.</summary>
+        /// <remarks>
+        /// الرد 200 بالظرف وفي data القيمة true.
+        /// 400 بـ succeeded = false لو السجل مش موجود أو بتاع مستخدم تاني.
+        /// لو السجل المحذوف هو الأحدث، البروفايل بيرجع لآخر وزن قبله.
+        /// </remarks>
+        /// <param name="id">رقم السجل اللي راجع في id من GET /api/weight.</param>
         [HttpDelete("{id}")]
         [ProducesResponseType(typeof(ApiResponse<bool>), StatusCodes.Status200OK)]
         [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status400BadRequest)]

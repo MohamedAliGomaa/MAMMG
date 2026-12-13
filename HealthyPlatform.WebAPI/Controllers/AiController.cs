@@ -1,7 +1,10 @@
+using HealthyPlatform.Application.Common;
 using HealthyPlatform.Application.Interfaces;
+using HealthyPlatform.Infrastructure.Persistence;
 using HealthyPlatform.WebAPI.Filters;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
 using System.Security.Claims;
 
 namespace HealthyPlatform.WebAPI.Controllers
@@ -17,9 +20,12 @@ namespace HealthyPlatform.WebAPI.Controllers
     {
         private readonly IAiService _aiService;
 
-        public AiController(IAiService aiService)
+        private readonly ApplicationDbContext _dbContext;
+
+        public AiController(IAiService aiService, ApplicationDbContext dbContext)
         {
             _aiService = aiService;
+            _dbContext = dbContext;
         }
 
         #region Forward
@@ -31,7 +37,15 @@ namespace HealthyPlatform.WebAPI.Controllers
             bool withUserId = false,
             CancellationToken cancellationToken = default)
         {
-            var userId = withUserId ? User.FindFirstValue(ClaimTypes.NameIdentifier) : null;
+            // A valid JWT can outlive its account. Check the Identity primary key
+            // for every AI request, including routes that do not send X-User-Id.
+            var userId = User.FindFirstValue(ClaimTypes.NameIdentifier);
+            if (string.IsNullOrWhiteSpace(userId) ||
+                !await _dbContext.Users.AnyAsync(user => user.Id == userId, cancellationToken))
+            {
+                const string message = "المستخدم غير موجود";
+                return Unauthorized(ApiResponse<object>.Failure(message, message));
+            }
 
             var result = await _aiService.ForwardAsync(
                 method,
@@ -40,7 +54,7 @@ namespace HealthyPlatform.WebAPI.Controllers
                 method == HttpMethod.Get ? null : Request.Body,
                 Request.ContentType,
                 Request.ContentLength,
-                userId,
+                withUserId ? userId : null,
                 cancellationToken);
 
             return new ContentResult

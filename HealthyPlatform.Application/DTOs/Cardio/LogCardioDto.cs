@@ -18,6 +18,10 @@ namespace HealthyPlatform.Application.DTOs.Cardio
             ErrorMessage = "نوع النشاط لازم يكون indoor أو outdoor أو bodyweight")]
         public string? ActivityType { get; set; }
 
+        /// <summary>معرّف أو اسم التمرين داخل النوع، زي walking أو running (اختياري، 50 حرف على الأكثر).</summary>
+        [MaxLength(50, ErrorMessage = "معرّف النشاط لازم يكون 50 حرف على الأكثر")]
+        public string? ActivityId { get; set; }
+
         /// <summary>المسافة بالكيلومتر (اختياري، 0 إلى 500).</summary>
         [Range(0, 500, ErrorMessage = "المسافة لازم تكون بين 0 و500 كم")]
         public double? DistanceKm { get; set; }

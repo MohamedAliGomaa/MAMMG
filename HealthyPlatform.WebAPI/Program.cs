@@ -3,6 +3,7 @@ using HealthyPlatform.Application.Interfaces.NotificationService;
 using HealthyPlatform.Infrastructure;
 using HealthyPlatform.Infrastructure.Settings;
 using HealthyPlatform.WebAPI.Hubs;
+using HealthyPlatform.WebAPI.Middleware;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.OpenApi.Models;
 using System.IO;
@@ -26,18 +27,9 @@ builder.Services.AddCors(options =>
 
 var jwtKeyCheck = builder.Configuration["JwtSettings:Key"];
 
-Console.WriteLine(
-    $"JWT Key loaded: {!string.IsNullOrWhiteSpace(jwtKeyCheck)}");
-
-Console.WriteLine(
-    $"JWT Key length: {jwtKeyCheck?.Length ?? 0}");
-
 // كام Google Client ID اتقري من الإعدادات (العدد بس، الأسماء مش سر بس مش محتاجينها في اللوج).
 // لو الرقم صفر يبقى google-login هيرفض كل التوكنات، فاللوج هنا بيوري المشكلة بدري.
 var googleClientIds = GoogleAuthSettings.ResolveClientIds(builder.Configuration);
-
-Console.WriteLine(
-    $"Google client IDs loaded: {googleClientIds.Length}");
 
 // Add services to the container.
 
@@ -128,7 +120,20 @@ builder.Services.AddScoped<INotificationPusher, SignalRNotificationPusher>();
 
 var app = builder.Build();
 
+// نفس معلومات التشخيص اللي كانت بتتطبع بـ Console.WriteLine، بقت على ILogger
+// عشان تدخل في نفس اللوج اللي Azure بيجمعه، وبنفس التنسيق مع باقي رسايل التطبيق.
+app.Logger.LogInformation(
+    "JWT Key loaded: {Loaded}, length {Length}",
+    !string.IsNullOrWhiteSpace(jwtKeyCheck),
+    jwtKeyCheck?.Length ?? 0);
+
+app.Logger.LogInformation("Google client IDs loaded: {Count}", googleClientIds.Length);
+
 app.UseCors("AllowAll");
+
+// ميدلوير الأخطاء: بيمسك أي exception مش متعالج في أي endpoint ويرجع ظرف ApiResponse.
+// مكانه بعد الـ CORS عشان رد الخطأ يطلع ومعاه هيدرز الـ CORS، ويقدر الـ Angular يقراه.
+app.UseMiddleware<GlobalExceptionMiddleware>();
 
 // Configure the HTTP request pipeline.
 //if (app.Environment.IsDevelopment())
